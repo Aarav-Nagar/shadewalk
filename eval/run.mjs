@@ -56,7 +56,15 @@ const realBlocks = readdirSync(blockDir).filter(name => name.endsWith('.json')).
     options: { ...model.options, trees: 3 } };
   const searchCheck = { candidates: small.candidates.length, trees: small.options.trees,
     search: r4(comparePlans(small).best), exact: r4(value(small, exact(small))) };
-  return { id: block.id, before: r4(model.before), ...result, best: r4(result.best), both: r4(result.both),
+  // Canopy heights are not mapped, so report what the search gets under other assumptions.
+  const canopySensitivity = [block.roofHeight, 6, block.defaultHeight].map(roofHeight => {
+    const raised = buildBlock({ ...block, buildings: block.buildings.map(b => b.roof && b.heightSource === 'default'
+      ? { ...b, height: roofHeight, base: roofHeight - (b.height - b.base) } : b) }, { ...oak, spacing: spacingFor(species[1]) });
+    const plans = comparePlans(raised);
+    return { roofHeight, before: r4(raised.before), best: r4(plans.best), both: r4(plans.both), one: r4(plans.one) };
+  });
+  const canopies = block.buildings.filter(b => b.roof).length;
+  return { id: block.id, canopies, canopySensitivity, before: r4(model.before), ...result, best: r4(result.best), both: r4(result.both),
     one: r4(result.one), candidates: candidates.length, sampleCells: cells.length,
     footprints: block.buildings.length, tagged, fromLevels, defaulted: block.buildings.length - tagged - fromLevels,
     searchCheck };
@@ -66,4 +74,5 @@ writeFileSync(new URL('./results.json', import.meta.url), JSON.stringify(results
 writeFileSync(new URL('../docs/results.js', import.meta.url), 'export default ' + JSON.stringify(results) + ';\n');
 console.log(JSON.stringify({ random200, searchCheck: results.searchCheck, youth }, null, 1)); console.table(bearings); console.table(sensitivity);
 
-console.table(realBlocks.map(({ chosen, searchCheck, ...rest }) => rest));
+console.table(realBlocks.map(({ chosen, searchCheck, canopySensitivity, ...rest }) => rest));
+for (const b of realBlocks) console.table(b.canopySensitivity);

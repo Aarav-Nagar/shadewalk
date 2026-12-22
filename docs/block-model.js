@@ -30,7 +30,7 @@ export function sampleBlock(block) {
     for (let distance = 7, index = 1; distance <= length - 7; distance += 5, index++) {
       const p = along(points, distance), offset = side ? -1.25 : 1.25;
       const x = p.x - p.dy * offset, y = p.y + p.dx * offset;
-      if (block.buildings.some(b => (b.base ?? 0) < 1.1 && insideOutline(x, y, b.outline))) continue;
+      if (block.buildings.some(b => (b.roof || (b.base ?? 0) < 1.1) && insideOutline(x, y, b.outline))) continue;
       candidates.push({ id: side * 100 + index, side, distance, x, y, label: `${side ? 'S' : 'N'}${index}` });
     }
   }

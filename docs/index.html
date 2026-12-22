@@ -3,71 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f3e8">
-  <meta name="description" content="Place street trees on a real Phoenix block and see how much sidewalk shade your plan adds.">
-  <title>Shadewalk | Where should the shade go?</title>
+  <meta name="theme-color" content="#eef3fb">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='6' r='5.5' fill='%232f7d46'/%3E%3Cpath d='M7 10h2v6H7z' fill='%231d1b52'/%3E%3C/svg%3E">
+  <meta name="description" content="Plant street trees on a real Phoenix block and see how much sidewalk shade your plan adds.">
+  <title>Shadewalk: where should the shade go?</title>
+  <link rel="preload" href="./vendor/overpass.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+  <a class="skip" href="#plan">Skip to the planting controls</a>
   <main>
-    <header class="masthead">
-      <a class="wordmark" href="./"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M5 19h16M13 19V9M6 13c0-5 3-8 7-8s7 3 7 8H6Z"/></svg>Shadewalk</a>
-      <nav aria-label="Page"><a href="#method">How it works</a></nav>
-    </header>
-    <section class="intro" aria-labelledby="title">
-      <h1 id="title">Where should the shade go?</h1>
-      <p>Plant trees on a real Phoenix block. See how much of the walk you can move into shade.</p>
-    </section>
-    <section class="workspace" aria-label="Street tree challenge">
-      <figure class="map">
+    <div class="workspace">
+      <div class="stage">
         <div id="viewport">
-          <div class="location"><strong id="street">East Adams Street</strong><span id="city">Phoenix, Arizona</span></div>
-          <div class="compass" aria-hidden="true"><svg viewBox="0 0 22 25"><path d="M11 3 18 19l-7-4-7 4z"/></svg><span>N</span></div>
-          <div class="map-buttons" aria-label="Map controls"><button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="zoom-out" aria-label="Zoom out">−</button><button type="button" id="view-reset" aria-label="Reset view" title="Reset view">↺</button></div>
-          <div class="legend"><div><label><input type="checkbox" id="overlay" checked> Sidewalk sun</label></div><div class="scale" aria-hidden="true"></div><div class="scale-labels"><span>0 min</span><span id="scale-max"></span></div></div>
-          <p id="fallback" class="fallback" hidden>Flat map · 3D is unavailable</p>
           <noscript><p class="fallback">Enable JavaScript to place trees and calculate shade.</p></noscript>
         </div>
+        <header class="intro">
+          <h1>Where should the shade go?</h1>
+          <p>Plant trees on a real block in Phoenix and move the walk out of the sun.</p>
+          <p class="sign"><strong id="street">East Adams Street</strong><span id="extent-short">Central Avenue to 1st Street</span></p>
+          <p><a href="#method">How it works</a></p>
+        </header>
+        <p id="fallback" class="fallback" hidden>Flat map, because 3D is unavailable here.</p>
+        <div class="map-buttons" role="group" aria-label="Map controls">
+          <span class="compass" aria-hidden="true"><svg viewBox="0 0 22 30"><path d="M11 12 18 28l-7-4-7 4z"/><text x="11" y="10">N</text></svg></span>
+          <button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg></button>
+          <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+          <button type="button" id="view-reset" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.2 6.5A6 6 0 1 1 4 11M5 2.5v4.3h4.3"/></svg></button>
+        </div>
         <div class="time">
-          <button type="button" id="play" aria-label="Play day">▶</button>
+          <button type="button" id="play" aria-label="Play day">
+            <svg class="play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4v12l10-6z"/></svg>
+            <svg class="pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>
+          </button>
           <div class="timeline">
             <div class="timeline-label"><label for="hour" id="solar-date">Solar time</label><output id="clock" for="hour"></output></div>
-            <input type="range" id="hour" aria-label="Time of day">
+            <input type="range" id="hour" name="hour">
             <div class="time-ends"><span id="early"></span><span id="late"></span></div>
           </div>
+          <div class="legend">
+            <label><input type="checkbox" id="overlay" name="overlay" checked> Sun on each sidewalk</label>
+            <div class="scale" aria-hidden="true"></div>
+            <div class="scale-labels"><span>0 minutes</span><span id="scale-max"></span></div>
+          </div>
         </div>
-        <figcaption><a id="extent"></a><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></figcaption>
-      </figure>
-      <aside class="plan" aria-labelledby="plan-title">
-        <div class="plan-head"><h2 id="plan-title">Your planting plan</h2><p id="count"></p></div>
-        <div class="score"><output id="score" aria-label="Walking time moved into shade">—</output><span>of walking time moved into shade</span></div>
-        <dl class="score-context"><div><dt>In sun before planting</dt><dd id="before">—</dd></div><div><dt>In sun with your trees</dt><dd id="after">—</dd></div></dl>
+        <p class="credit"><a id="extent">Map of this block</a> <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
+      </div>
+      <section class="plan" id="plan" aria-labelledby="plan-title">
+        <h2 id="plan-title">Your planting plan</h2>
+        <p id="summary" aria-live="polite">Working out the shade…</p>
+        <div class="walk" id="walk" role="img"><i class="had"></i><i class="gained"></i><i class="left"></i></div>
+        <div class="walk-key" aria-hidden="true"><span class="had">shade already</span><span class="gained">from your trees</span><span class="left">still in sun</span></div>
+        <p id="sides"></p>
+        <p id="count"></p>
         <div class="settings">
-          <label>Tree species<select id="species"></select></label>
-          <label>Tree budget<select id="budget"></select></label>
+          <label>Tree species<select id="species" name="species"></select></label>
+          <label>Tree budget<select id="budget" name="budget"></select></label>
         </div>
         <div class="tools" role="group" aria-label="Map click action"><button type="button" id="plant" aria-pressed="true">Plant trees</button><button type="button" id="block" aria-pressed="false">Block spots</button></div>
-        <div class="spot-control"><select id="spot" aria-label="Planting spot"></select><button type="button" id="apply-spot">Plant</button></div>
-        <p id="status" role="status">Select a circle on the map or choose a spot above.</p>
-        <div class="actions"><button type="button" id="undo">Undo</button><button type="button" id="reset">Reset</button></div>
+        <div class="spot-control"><select id="spot" name="spot" aria-label="Planting spot"></select><button type="button" id="apply-spot">Plant</button></div>
+        <p id="status" role="status">Tap a tree pit on the map or choose one above.</p>
+        <div class="links"><button type="button" id="undo">Undo</button><button type="button" id="reset">Reset</button><button type="button" id="share">Copy link</button><button type="button" id="print">Print plan</button></div>
         <button type="button" id="reveal" class="primary" aria-expanded="false" aria-controls="comparison">Reveal the search plan</button>
         <div id="comparison" hidden>
-          <h3>Walking time moved into shade</h3>
-          <dl class="comparisons"><div><dt>Your plan</dt><dd id="my-result"></dd></div><div><dt>Search plan</dt><dd id="best-result"></dd></div><div><dt>Even on both sides</dt><dd id="both-result"></dd></div><div><dt>Even on the better side</dt><dd id="one-result"></dd></div></dl>
+          <h3>Walking time each plan moves into shade</h3>
+          <dl class="comparisons">
+            <div><dt>Your trees</dt><dd id="my-result"></dd><i aria-hidden="true"></i></div>
+            <div><dt>Search plan</dt><dd id="best-result"></dd><i aria-hidden="true"></i></div>
+            <div><dt>Even on both sides</dt><dd id="both-result"></dd><i aria-hidden="true"></i></div>
+            <div><dt>Even on the better side</dt><dd id="one-result"></dd><i aria-hidden="true"></i></div>
+          </dl>
           <p id="comparison-note"></p>
         </div>
-        <div class="exports"><button type="button" id="share">Copy link</button><button type="button" id="print">Print plan</button></div>
-      </aside>
-    </section>
+      </section>
+    </div>
     <section id="method" class="method" aria-labelledby="method-title">
       <h2 id="method-title">How we count shade</h2>
-      <div>
-        <p>The sidewalk colors show total minutes in direct sun across the modeled day. The moving shadows show one moment on the ground. We sample both mapped sidewalks at chest height and give each side equal foot traffic. Solar noon is when the sun is highest, so the time shown can differ from your clock.</p>
-        <p id="height-info"></p>
-        <p>Each crown is a solid sphere at mature size. The ground is flat. Planting spots are estimated and have not been surveyed. The model leaves out pipes, wires, soil, existing trees and changes in pedestrian traffic. Check each site before planting.</p>
-        <p>The search adds the best available tree and tries swaps to improve the plan. We also check two even-spacing plans. It can tie either one. See the <a href="https://github.com/Aarav-Nagar/shadewalk">model and evaluation</a>.</p>
-      </div>
+      <p>The stripe along each sidewalk shows total minutes in direct sun across the modeled day. The moving shadows show one moment. We check both mapped sidewalks at chest height, 1.1 m, and give each side equal foot traffic. The sidewalks are drawn at that height; shadows on the road and lots are drawn at ground level. Times are solar, so noon is when the sun is highest and your clock may differ.</p>
+      <p id="height-info"></p>
+      <p id="canopy-info"></p>
+      <p>Each scored crown is a solid sphere at mature size. The leaves you see stay inside that sphere, and the sphere casts the shadow. The ground is flat. Planting spots are estimated and have not been surveyed. The model leaves out pipes, wires, soil, existing trees and changes in foot traffic. Check each site before planting.</p>
+      <p>The search adds the best available tree and then tries swaps. We also check two even-spacing plans, and the search can tie either one. See the <a href="https://github.com/Aarav-Nagar/shadewalk">model and evaluation</a>.</p>
     </section>
     <section id="print-plan" aria-label="Printable plan"></section>
   </main>

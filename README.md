@@ -16,13 +16,13 @@ A town has money for a few trees and a street with many possible spots. A badly 
 
 ## Phoenix block
 
-The static [Phoenix snapshot](docs/blocks/phoenix-adams.json) contains mapped building ways, building parts, road lines and two sidewalk paths. Regenerate it with `node scripts/fetch-blocks.mjs`. The script requests Overpass first and uses the OpenStreetMap map API as a fallback. The snapshot records the responding endpoint, data timestamp and height source per footprint. [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) provide the map data under the Open Database License.
+The static [Phoenix snapshot](docs/blocks/phoenix-adams.json) contains mapped building ways, building parts, open canopies, road lines and two sidewalk paths. Regenerate it with `node scripts/fetch-blocks.mjs`. The script requests Overpass first and uses the OpenStreetMap map API as a fallback. The snapshot records the responding endpoint, data timestamp and height source per footprint. [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) provide the map data under the Open Database License.
 
-Explicit height tags take precedence. An available building floor count is multiplied by 3 m. Footprints missing both tags use 9 m. Road widths are taken from mapped tags where available and estimated by road class otherwise. Facade lines are illustrative. The input uses way footprints and parts and uses simplified roofs and omits multipolygon relations and buildings outside the snapshot.
+Explicit height tags take precedence. An available building floor count is multiplied by 3 m. Buildings missing both use 9 m. Ways tagged `building=roof` are canopies with no walls: they are modeled as 0.3 m slabs, at 4 m when no height is tagged. Their real height is unknown and it changes how much sun the north sidewalk gets, so `canopySensitivity` in [the evaluation output](eval/results.json) reports 4 m, 6 m and 9 m. Road widths are taken from mapped tags where available and estimated by road class otherwise. Window bands are illustrative. Multipolygon relations and buildings outside the snapshot are omitted.
 
-We sample each sidewalk in roughly 2 m sections. The colors count direct sun from 09:00 to 18:00 in half-hour bins, using the sun's position at the middle of each bin. Each sample is evaluated at 1.1 m above the ground. The moving ground shadows and the scorer use the same building prisms, crown spheres and sun direction. The tests compare rays against the actual rendered meshes at the scoring height. The scorer uses mathematical spheres, while the renderer uses a finely tessellated sphere. Tree trunks and facade graphics do not cast scored shadows.
+We sample each sidewalk in roughly 2 m sections. The stripe colors count direct sun from 09:00 to 18:00 in half-hour bins, using the sun's position at the middle of each bin. Each sample is 1.1 m above the ground. The sidewalks are drawn at that height, so the shadows on them match the score. Shadows on roads and lots are drawn at ground level. The tests compare scoring rays against the rendered building and crown meshes. Each drawn tree has leaves and a trunk that cast nothing, inside an unseen sphere that casts the shadow.
 
-For the Phoenix results, see the `realBlocks` entries in [the evaluation output](eval/results.json). The worker computes the results shown during play. The walk is assumed to have equal foot traffic on each side. A city would need to survey each spot, check planting conditions and measure local use and shade before making a real planting decision.
+The `realBlocks` entries in the evaluation output hold the Phoenix results. On this block the search ties even spacing on the better side. The worker computes the results shown during play. The walk is assumed to have equal foot traffic on each side. A city would need to survey each spot, check planting conditions and measure local use and shade before making a real planting decision.
 
 ## Straight-street reference model
 
@@ -85,7 +85,7 @@ npm test         # Engine checks, including mesh agreement on the Phoenix block
 npm run eval     # Rebuilds the reference and real-block evaluations
 ```
 
-`python tests/browser.py <screenshot folder>` checks the page at three widths on port 4191. It needs Python, Playwright and Chromium. The Three.js distribution and two open fonts are bundled in [docs/vendor](docs/vendor) with their licenses.
+`python tests/browser.py <screenshot folder>` checks the page at three widths on port 4191. It needs Python, Playwright and Chromium. The Three.js distribution and the Overpass font are bundled in [docs/vendor](docs/vendor) with their licenses.
 
 ## Sources
 
@@ -95,6 +95,6 @@ Tree size ranges come from NC State Extension: [crapemyrtle](https://plants.ces.
 
 Claude Code, an AI coding tool, wrote the code, tests and text on December 22, 2026, at Aarav Nagar's request. The checks were the unit tests, the browser test and the comparison with every possible layout. No person has reviewed the model independently.
 
-Codex implemented the v2 Phoenix checkpoint.
+Codex implemented the v2 Phoenix checkpoint. Claude Code then fixed the canopy model and redesigned the page.
 
 MIT licence for the project code.

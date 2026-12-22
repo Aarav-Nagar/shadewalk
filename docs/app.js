@@ -2,6 +2,7 @@ import { DEFAULTS, fits, value } from './engine.js';
 import { exposure, sampleBlock, spacingFor } from './block-model.js';
 import { makeScene } from './scene.js';
 import { species } from './species.js';
+import results from './results.js';
 
 const $ = id => document.getElementById(id);
 const percent = number => (number * 100).toFixed(1) + '%';
@@ -32,34 +33,48 @@ for (const id of params.has('plant') ? readIds('plant') : [104, 111]) {
 }
 const history = [];
 let mode = 'plant', showSearch = params.get('view') === 'search', plans, requestId = 0, previousRequest;
+let revealed = showSearch || params.get('compare') === '1';
 $('overlay').checked = params.get('overlay') !== 'off';
 const models = new Map();
 let time = params.has('time') && Number.isFinite(Number(params.get('time')))
   ? Math.min(max, Math.max(min, Math.round(Number(params.get('time'))))) : 13 * 60 + 45;
-let playing = false, animation = 0, lastTick = 0;
+const restTime = time;
+let playing = false, animation = 0, lastTick = 0, sweep = 0;
 const worker = new Worker(new URL('./model-worker.js', import.meta.url), { type: 'module' });
 
 $('street').textContent = block.street;
-$('city').textContent = block.city;
+$('extent-short').textContent = block.limits;
 const date = new Date(Date.UTC(2025, 0, block.day));
 const seasonDate = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(date);
-$('solar-date').textContent = `${seasonDate} · Solar time`;
-$('extent').textContent = block.limits;
+$('solar-date').textContent = `${seasonDate}, solar time`;
 $('extent').href = `https://www.openstreetmap.org/#map=19/${block.latitude}/${block.longitude}`;
-$('scale-max').textContent = `${max - min} min`;
-const counts = { height: 0, levels: 0, default: 0 };
-for (const building of block.buildings) counts[building.heightSource]++;
-const { height: direct, levels, default: defaults } = counts;
-const footprintCount = block.buildings.length;
-const taggedShare = Math.round(direct / footprintCount * 100);
-$('height-info').textContent = `Of ${footprintCount} mapped footprints and building parts, ${direct} (${taggedShare}%) have an explicit height tag. We estimate heights for ${levels} from mapped floor counts at 3 m per floor and use ${block.defaultHeight} m for the other ${defaults}. The sidewalk paths come from OpenStreetMap.`;
+$('scale-max').textContent = `${max - min} minutes`;
+const total = block.buildings.length;
+const count = test => block.buildings.filter(test).length;
+const share = n => `${n} (${Math.round(n / total * 100)}%)`;
+const tagged = count(b => b.heightSource === 'height'), levels = count(b => b.heightSource === 'levels');
+const canopies = count(b => b.roof && b.heightSource === 'default'), plain = total - tagged - levels - canopies;
+$('height-info').textContent = `Of ${total} mapped footprints and building parts, ${share(tagged)} have a tagged height. ${share(levels)} are estimated from a tagged floor count at 3 m per floor. The other ${share(total - tagged - levels)} are assumed: ${block.defaultHeight} m for ${plain} buildings and ${block.roofHeight} m for ${canopies} open canopies.`;
+const canopyCheck = results.realBlocks.find(r => r.id === block.id)?.canopySensitivity;
+if (canopyCheck) {
+  const list = key => canopyCheck.map(c => `${percent(c[key])} at ${c.roofHeight} m`).join(', ');
+  const same = new Set(canopyCheck.map(c => percent(c.best))).size === 1;
+  $('canopy-info').textContent = `The map marks open canopies but not their height, so we treat each as a thin roof you can walk under. That height matters: walkers are in the sun before planting ${list('before')}. With six willow oaks the search moves ${same ? `${percent(canopyCheck[0].best)} of walking time into shade under all three heights` : list('best')}.`;
+}
 for (const s of species) $('species').add(new Option(s.name, s.id));
 for (const count of budgets) $('budget').add(new Option(count, count));
-for (const p of layout.candidates) $('spot').add(new Option(`${p.label} · ${p.side ? 'South' : 'North'} side`, p.id));
-const scene = makeScene($('viewport'), block, layout, interact, reduced);
+for (const p of layout.candidates) $('spot').add(new Option(`${p.label}, ${p.side ? 'south' : 'north'} side`, p.id));
+// The parts of the map hidden behind the title and controls, so the block is framed in what is left.
+function insets() {
+  const box = $('viewport').getBoundingClientRect();
+  if (box.width >= 1100) return { left: 20, right: 385, top: 170, bottom: 140 };
+  if (box.width > 640) return { left: 10, right: 60, top: 90, bottom: 120 };
+  return { left: 4, right: 4, top: 100, bottom: 135 };
+}
+const scene = makeScene($('viewport'), block, layout, interact, reduced, insets, () => stopSweep());
 $('viewport').dataset.view = scene.kind;
 $('fallback').hidden = scene.kind === '3d';
-$('zoom-in').onclick = () => scene.zoomBy(1.22);
+$('zoom-in').onclick = () => { stopSweep(); scene.zoomBy(1.22); };
 $('zoom-out').onclick = () => scene.zoomBy(1 / 1.22);
 $('view-reset').onclick = () => scene.resetView();
 
@@ -92,6 +107,7 @@ function record() {
 function interact(id) {
   const spot = byId.get(id);
   if (!spot) return;
+  stopSweep();
   $('spot').value = String(id);
   if (showSearch) showSearch = false;
   if (mode === 'block') {
@@ -122,24 +138,47 @@ function interact(id) {
   update();
 }
 function comparison(manualScore) {
-  const visible = showSearch && Boolean(plans);
+  const visible = revealed && Boolean(plans);
   $('comparison').hidden = !visible;
   $('reveal').disabled = !plans;
-  $('reveal').textContent = !plans ? 'Calculating shade…' : visible ? 'Back to your plan' : 'Reveal the search plan';
+  $('reveal').textContent = !plans ? 'Calculating shade…' : !revealed ? 'Reveal the search plan'
+    : showSearch ? 'Show my trees on the map' : 'Show the search plan on the map';
   $('reveal').setAttribute('aria-expanded', String(visible));
   if (!visible) return;
-  $('my-result').textContent = percent(manualScore);
-  $('best-result').textContent = percent(plans.best);
-  $('both-result').textContent = percent(plans.both);
-  $('one-result').textContent = percent(plans.one);
+  const rows = [['my', manualScore], ['best', plans.best], ['both', plans.both], ['one', plans.one]];
+  const widest = Math.max(...rows.map(r => r[1]), 1e-9);
+  for (const [name, score] of rows) {
+    $(`${name}-result`).textContent = percent(score);
+    $(`${name}-result`).parentElement.style.setProperty('--share', `${score / widest * 100}%`);
+  }
   const text = [];
-  if (state.manual.length !== plans.chosen.length) text.push(`Your plan uses ${state.manual.length} trees. The search plan uses ${plans.chosen.length}.`);
+  const ties = [['even spacing on the better side', plans.one], ['even spacing on both sides', plans.both]]
+    .filter(([, score]) => percent(score) === percent(plans.best)).map(([name]) => name);
+  if (ties.length) text.push(`A tie: ${ties.join(' and ')} does as well as the search here.`);
+  if (state.manual.length !== plans.chosen.length) text.push(`Your plan uses ${trees(state.manual.length)}. The search plan uses ${plans.chosen.length}.`);
   if (plans.bothCount !== plans.chosen.length || plans.oneCount !== plans.chosen.length) text.push(
-    `With these spacing and blocking rules, the both-sides plan uses ${plans.bothCount} trees and the better-side plan uses ${plans.oneCount}.`);
-  const tied = [plans.one, plans.both].some(n => percent(n) === percent(plans.best));
-  if (tied) text.push('An even-spacing plan ties the search at the precision shown.');
-  if (!text.length) text.push('The map now shows the search plan.');
+    `With this spacing and blocking, the both-sides plan fits ${plans.bothCount} trees and the better-side plan fits ${plans.oneCount}.`);
   $('comparison-note').textContent = text.join(' ');
+}
+const trees = n => `${n} ${n === 1 ? 'tree' : 'trees'}`;
+function summary(model, ids) {                          // one sentence and one bar: the whole walk, sun and shade
+  if (!model) return;
+  const moved = value(model, model.candidates.filter(p => ids.includes(p.id)));
+  const left = Math.max(0, model.before - moved);
+  const whose = showSearch && plans ? `The search plan’s ${trees(ids.length)}` : `Your ${trees(ids.length)}`;
+  const verb = ids.length === 1 && !(showSearch && plans) ? 'cuts' : 'cut';
+  const strong = text => Object.assign(document.createElement('strong'), { textContent: text });
+  if (ids.length) $('summary').replaceChildren(`${whose} ${verb} walking time in the sun from ${percent(model.before)} to `, strong(percent(left)), '.');
+  else $('summary').replaceChildren('With no new trees, walkers are in the sun ', strong(percent(model.before)), ' of the time.');
+  const sunny = side => {                               // average minutes in sun before planting
+    const at = model.cells.map((c, i) => [c, model.minutes[i]]).filter(([c]) => c.side === side);
+    return Math.round(at.reduce((sum, [, m]) => sum + m, 0) / at.length);
+  };
+  $('sides').textContent = `With no new trees, the north sidewalk gets ${sunny(0)} minutes of sun a day and the south gets ${sunny(1)}.`;
+  const parts = [1 - model.before, moved, left];
+  [...$('walk').children].forEach((part, i) => { part.style.width = `${parts[i] * 100}%`; });
+  $('walk').setAttribute('aria-label', `Walking time: ${percent(parts[0])} shade already, ${percent(moved)} shaded by the trees, ${percent(left)} still in sun.`);
+  document.querySelector('.walk-key .gained').textContent = showSearch && plans ? 'search trees' : 'from your trees';
 }
 function update() {
   requestPlans();
@@ -147,12 +186,10 @@ function update() {
   const active = showSearch && plans ? plans.chosen : state.manual;
   const chosen = ids => model.candidates.filter(p => ids.includes(p.id));
   const minutes = model && exposure(model, chosen(active));
-  scene.update({ species: s, active, search: showSearch, overlay: $('overlay').checked, minutes, maxMinutes: max - min,
+  scene.update({ species: s, active, overlay: $('overlay').checked, minutes, maxMinutes: max - min,
     status: id => state.blocked.includes(id) ? 'blocked' : active.includes(id) ? showSearch ? 'search' : 'planted' : 'open' });
-  $('count').textContent = `${state.manual.length} of ${state.budget} trees`;
-  $('score').textContent = model ? percent(value(model, chosen(state.manual))) : '—';
-  $('before').textContent = model ? percent(model.before) : '—';
-  $('after').textContent = model ? percent(Math.max(0, model.before - value(model, chosen(state.manual)))) : '—';
+  $('count').textContent = `${state.manual.length} of ${state.budget} trees planted`;
+  summary(model, active);
   $('species').value = state.species;
   $('budget').value = state.budget;
   $('plant').setAttribute('aria-pressed', String(mode === 'plant'));
@@ -184,7 +221,12 @@ $('budget').onchange = () => {
 };
 $('undo').onclick = () => { Object.assign(state, history.pop()); showSearch = false; announce('Undid the last change.'); update(); };
 $('reset').onclick = () => { record(); state.manual = []; state.blocked = []; showSearch = false; announce('Cleared trees and blocked spots.'); update(); };
-$('reveal').onclick = () => { showSearch = !showSearch; update(); };
+$('reveal').onclick = () => {
+  stopSweep();
+  showSearch = !revealed || !showSearch;
+  revealed = true;
+  update();
+};
 const formatTime = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 Object.assign($('hour'), { min, max, step: 1, value: time });
 $('early').textContent = formatTime(min);
@@ -206,12 +248,35 @@ function tick(now) {
   animation = requestAnimationFrame(tick);
 }
 function play(enabled) {
+  stopSweep();
   playing = enabled;
   cancelAnimationFrame(animation);
   lastTick = 0;
-  $('play').textContent = enabled ? '❚❚' : '▶';
   $('play').setAttribute('aria-label', enabled ? 'Pause day' : 'Play day');
   if (enabled) animation = requestAnimationFrame(tick);
+}
+// The one piece of motion the page starts itself: the day passes once, then the sun settles back.
+function openingSweep() {
+  const day = 5500, back = 1300;
+  let start;
+  const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+  const step = now => {
+    start ??= now;
+    const t = now - start;
+    time = t < day ? min + (max - min) * ease(t / day)
+      : max + (restTime - max) * ease(Math.min(1, (t - day) / back));
+    setTime();
+    sweep = t < day + back ? requestAnimationFrame(step) : 0;
+    if (!sweep) document.body.dataset.sweep = 'done';
+  };
+  document.body.dataset.sweep = 'running';
+  sweep = requestAnimationFrame(step);
+}
+function stopSweep() {
+  if (!sweep) return;
+  cancelAnimationFrame(sweep);
+  sweep = 0;
+  document.body.dataset.sweep = 'done';
 }
 $('play').onclick = () => play(!playing);
 $('hour').oninput = () => { play(false); time = Number($('hour').value); setTime(); };
@@ -219,7 +284,7 @@ function shareUrl() {
   const link = new URL(location.pathname, location.href);
   for (const [key, item] of Object.entries({ species: state.species, trees: state.budget, plant: state.manual.join(','),
     blocked: state.blocked.join(','), time: Math.round(time),
-    ...(showSearch && { view: 'search' }), ...(!$('overlay').checked && { overlay: 'off' }) })) link.searchParams.set(key, item);
+    ...(showSearch && { view: 'search' }), ...(revealed && !showSearch && { compare: 1 }), ...(!$('overlay').checked && { overlay: 'off' }) })) link.searchParams.set(key, item);
   return link;
 }
 $('share').onclick = async () => {
@@ -238,22 +303,25 @@ $('print').onclick = () => {
   const section = $('print-plan');
   section.replaceChildren();
   const line = (tag, str) => { const node = document.createElement(tag); node.textContent = str; section.append(node); };
-  line('h1', `Shadewalk · ${showSearch && plans ? 'Search plan' : 'Planting plan'}`);
-  line('p', `${block.street}, ${block.city} · ${block.limits}`);
+  line('h1', `Shadewalk ${showSearch && plans ? 'search plan' : 'planting plan'}`);
+  line('p', `${block.street}, ${block.city}, ${block.limits}.`);
   line('p', `Modeled on ${seasonDate}, ${formatTime(min)}–${formatTime(max)} solar time.`);
   line('h2', 'Planting spots');
-  line('p', `${ids.length} of ${state.budget} trees · ${s.name}`);
+  line('p', `${ids.length} of ${state.budget} trees, ${s.name}.`);
   for (const spot of ids.map(id => byId.get(id)).sort((a, b) => a.id - b.id)) {
-    line('p', `${spot.label} · ${spot.side ? 'South' : 'North'} sidewalk, about ${Math.round(spot.distance)} m from the west end of the mapped sidewalk.`);
+    line('p', `${spot.label}: ${spot.side ? 'south' : 'north'} sidewalk, about ${Math.round(spot.distance)} m from the west end of the mapped sidewalk.`);
   }
   line('h2', 'Result');
   line('p', model ? `${percent(score)} of modeled walking time moves from sun to shade.` : 'The shade result is still calculating.');
   line('h2', 'Limits');
   line('p', 'Solid mature crowns, flat ground and equal traffic on both sides. The spots have not been surveyed. Existing trees, pipes, wires and soil are excluded.');
   line('p', $('height-info').textContent);
-  line('p', '© OpenStreetMap contributors · openstreetmap.org/copyright');
+  line('p', $('canopy-info').textContent);
+  line('p', '© OpenStreetMap contributors, openstreetmap.org/copyright');
   window.print();
 };
 setTime();
 update();
-if (!reduced && !params.has('time')) play(true);
+$('overlay').addEventListener('change', stopSweep);
+for (const id of ['species', 'budget', 'spot']) $(id).addEventListener('focus', stopSweep);
+if (!reduced && !params.has('time')) openingSweep();

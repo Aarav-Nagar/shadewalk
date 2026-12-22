@@ -2,7 +2,31 @@
  "realBlocks": [
   {
    "id": "phoenix-adams",
-   "before": 0.4611,
+   "canopies": 8,
+   "canopySensitivity": [
+    {
+     "roofHeight": 4,
+     "before": 0.4684,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139
+    },
+    {
+     "roofHeight": 6,
+     "before": 0.4744,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139
+    },
+    {
+     "roofHeight": 9,
+     "before": 0.7021,
+     "best": 0.3139,
+     "both": 0.2447,
+     "one": 0.3139
+    }
+   ],
+   "before": 0.4684,
    "chosen": [
     101,
     105,
@@ -18,10 +42,10 @@
    "oneCount": 6,
    "candidates": 27,
    "sampleCells": 96,
-   "footprints": 58,
+   "footprints": 59,
    "tagged": 16,
    "fromLevels": 24,
-   "defaulted": 18,
+   "defaulted": 19,
    "searchCheck": {
     "candidates": 9,
     "trees": 3,

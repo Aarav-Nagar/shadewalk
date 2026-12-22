@@ -15,6 +15,29 @@ server = subprocess.Popen(
     ['node', 'serve.mjs'], cwd=root, env={**os.environ, 'PORT': '4191'},
     stdout=subprocess.PIPE, text=True,
 )
+
+
+def spot_at(page, spot, lift=0):
+    x, y = page.evaluate('([id, lift]) => document.querySelector("#viewport").screenOf(id, lift)', [spot, lift])
+    return {'x': x, 'y': y}
+
+
+def ready(page):
+    expect(page.locator('#reveal')).to_be_enabled(timeout=30000)
+    page.evaluate('document.fonts.ready')
+
+
+def fits_width(page):
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+
+def small_text(page):
+    return page.evaluate('''() => [...document.querySelectorAll('body *:not(svg):not(svg *):not(option):not(script)')]
+      .filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+        && parseFloat(getComputedStyle(e).fontSize) < 14)
+      .map(e => e.tagName + '.' + e.className)''')
+
+
 try:
     assert server.stdout.readline().strip() == 'http://127.0.0.1:4191'
     assert urllib.request.urlopen(url).status == 200
@@ -23,60 +46,102 @@ try:
         launcher = dict(executable_path=str(exe)) if exe.exists() else {}
         browser = p.chromium.launch(**launcher, args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         errors = []
-        for width, height in [(1440, 900), (820, 900), (390, 844)]:
+
+        def open_page(width, height, **options):
             context = browser.new_context(
-                viewport={'width': width, 'height': height}, reduced_motion='reduce',
-                has_touch=width == 390, is_mobile=width == 390,
-                permissions=['clipboard-read', 'clipboard-write'],
-            )
+                viewport={'width': width, 'height': height}, has_touch=width == 390, is_mobile=width == 390,
+                permissions=['clipboard-read', 'clipboard-write'], **options)
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
+            page.on('response', lambda r: r.status >= 400 and errors.append(f'{r.status} {r.url}'))
+            return context, page
+
+        for width, height in [(1440, 900), (820, 1100), (390, 844)]:
+            context, page = open_page(width, height, reduced_motion='reduce')
             page.goto(url)
             expect(page.locator('#viewport')).to_have_attribute('data-view', '3d')
-            expect(page.locator('#reveal')).to_be_enabled()
-            expect(page.locator('#count')).to_have_text('2 of 6 trees')
+            ready(page)
+            count = page.locator('#count')
+            expect(count).to_have_text('2 of 6 trees planted')
             expect(page.locator('#play')).to_have_attribute('aria-label', 'Play day')
-            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
-            page.locator('#hour').fill('840')
-            page.locator('#hour').blur()
-            if width != 820:
-                page.screenshot(path=str(out / f'{width}x{height}.png'))
-            expect(page.locator('#clock')).to_have_text('14:00')
+            expect(page.locator('#clock')).to_have_text('13:45')
+            fits_width(page)
+            assert not small_text(page), small_text(page)
+            stage = page.locator('.stage').bounding_box()
+            assert stage['height'] >= height / 2, stage
+            page.screenshot(path=str(out / f'{width}x{height}.png'))
+
+            canvas = page.locator('#viewport canvas')
             if width == 390:
-                page.touchscreen.tap(86, 362)
-                expect(page.locator('#count')).to_have_text('3 of 6 trees')
-            if width == 1440:
-                page.locator('#viewport canvas').click(position={'x': 211, 'y': 235})
-                expect(page.locator('#count')).to_have_text('3 of 6 trees')
+                page.touchscreen.tap(**spot_at(page, 108))
+                expect(count).to_have_text('3 of 6 trees planted')
+                page.locator('#undo').tap()
+            else:
+                canvas.click(position=spot_at(page, 108))
+                expect(count).to_have_text('3 of 6 trees planted')
                 page.locator('#undo').click()
-                expect(page.locator('#count')).to_have_text('2 of 6 trees')
-                initial = page.locator('#score').inner_text()
+            expect(count).to_have_text('2 of 6 trees planted')
+
+            before = page.locator('#summary').inner_text()
+            page.locator('#reveal').click()
+            expect(page.locator('#comparison')).to_be_visible()
+            assert page.locator('#summary').inner_text() != before
+            box = page.locator('#plan').bounding_box()
+            if width == 1440:
+                assert box['y'] + box['height'] <= height, box
+                assert page.evaluate('(e => e.scrollHeight <= e.clientHeight)(document.querySelector("#plan"))')
+            fits_width(page)
+            page.screenshot(path=str(out / f'{width}x{height}-reveal.png'), full_page=width < 1100)
+
+            if width == 1440:
+                # Planting after a reveal keeps the comparison and returns the map to your own trees.
                 page.locator('#spot').select_option('115')
                 page.locator('#apply-spot').press('Enter')
-                expect(page.locator('#count')).to_have_text('3 of 6 trees')
-                assert page.locator('#score').inner_text() != initial
+                expect(count).to_have_text('3 of 6 trees planted')
+                expect(page.locator('#comparison')).to_be_visible()
                 page.locator('#undo').click()
-                expect(page.locator('#score')).to_have_text(initial)
+                # A planted tree can be removed by clicking its crown.
+                canvas.click(position=spot_at(page, 104, 10))
+                expect(count).to_have_text('1 of 6 trees planted')
+                page.locator('#undo').click()
+                # Undo after changing species and budget.
+                page.locator('#species').select_option('crapemyrtle')
+                page.locator('#budget').select_option('3')
+                page.locator('#undo').click()
+                expect(page.locator('#budget')).to_have_value('6')
+                page.locator('#undo').click()
+                expect(page.locator('#species')).to_have_value('willow-oak')
+                # Keyboard orbit and zoom on the map.
+                start = spot_at(page, 108)
+                canvas.focus()
+                page.keyboard.press('ArrowLeft')
+                page.wait_for_function('([x]) => Math.abs(document.querySelector("#viewport").screenOf(108)[0] - x) > 2', arg=[start['x']])
+                turned = spot_at(page, 108)
+                page.keyboard.press('+')
+                page.wait_for_function('([x]) => Math.abs(document.querySelector("#viewport").screenOf(108)[0] - x) > 2', arg=[turned['x']])
+                page.locator('#view-reset').click()
+                # Block, share, reload from the link, reset and undo.
                 page.locator('#block').click()
                 page.locator('#spot').select_option('111')
                 page.locator('#apply-spot').click()
-                expect(page.locator('#count')).to_have_text('1 of 6 trees')
-                expect(page.locator('#reveal')).to_be_enabled()
-                page.locator('#reveal').click()
-                expect(page.locator('#comparison')).to_be_visible()
+                expect(count).to_have_text('1 of 6 trees planted')
+                ready(page)
                 page.locator('#share').click()
                 link = page.evaluate('navigator.clipboard.readText()')
-                assert 'plant=104' in link and 'blocked=111' in link and 'time=840' in link and 'view=search' in link, link
+                assert 'plant=104' in link and 'blocked=111' in link and 'time=825' in link and 'compare=1' in link, link
                 page.goto(link)
-                expect(page.locator('#count')).to_have_text('1 of 6 trees')
+                ready(page)
+                expect(count).to_have_text('1 of 6 trees planted')
                 expect(page.locator('#comparison')).to_be_visible()
                 page.locator('#reset').click()
-                expect(page.locator('#score')).to_have_text('0.0%')
+                expect(page.locator('#summary')).to_contain_text('With no new trees')
                 page.locator('#undo').click()
-                expect(page.locator('#count')).to_have_text('1 of 6 trees')
+                expect(count).to_have_text('1 of 6 trees planted')
                 page.locator('#play').click()
-                expect(page.locator('#clock')).not_to_have_text('14:00')
+                expect(page.locator('#clock')).not_to_have_text('13:45', timeout=15000)
                 page.locator('#play').click()
+                page.locator('#hour').fill('960')
+                expect(page.locator('#clock')).to_have_text('16:00')
                 page.evaluate('window.print = () => {}')
                 page.locator('#print').click()
                 assert 'S4' in page.locator('#print-plan').text_content()
@@ -84,17 +149,37 @@ try:
                 pdf = page.pdf()
                 assert b'/Count 1' in pdf
             context.close()
+
+        # Normal motion: the day sweeps once, then stays put.
+        context, page = open_page(1440, 900)
+        page.goto(url)
+        expect(page.locator('body')).to_have_attribute('data-sweep', 'running', timeout=30000)
+        expect(page.locator('#clock')).not_to_have_text('13:45', timeout=15000)
+        expect(page.locator('body')).to_have_attribute('data-sweep', 'done', timeout=60000)
+        expect(page.locator('#clock')).to_have_text('13:45')
+        page.wait_for_timeout(700)
+        expect(page.locator('#clock')).to_have_text('13:45')
+        page.reload()
+        expect(page.locator('body')).to_have_attribute('data-sweep', 'running', timeout=30000)
+        page.locator('#hour').fill('600')
+        expect(page.locator('body')).to_have_attribute('data-sweep', 'done')
+        expect(page.locator('#clock')).to_have_text('10:00')
+        context.close()
         assert not errors, errors
         browser.close()
+
         browser = p.chromium.launch(**launcher, args=['--disable-webgl'])
         page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
         page.goto(url)
         expect(page.locator('#viewport')).to_have_attribute('data-view', '2d')
-        expect(page.locator('#reveal')).to_be_enabled()
+        ready(page)
+        page.locator('#viewport canvas').click(position=spot_at(page, 108))
+        expect(page.locator('#count')).to_have_text('3 of 6 trees planted')
         page.locator('#spot').select_option('115')
         page.locator('#apply-spot').click()
-        expect(page.locator('#count')).to_have_text('3 of 6 trees')
-        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        expect(page.locator('#count')).to_have_text('4 of 6 trees planted')
+        fits_width(page)
+        page.screenshot(path=str(out / 'no-webgl.png'))
         browser.close()
     print('Browser checks passed at 1440, 820 and 390 px, including the WebGL fallback.')
 finally:

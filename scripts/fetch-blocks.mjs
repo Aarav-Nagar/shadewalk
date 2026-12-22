@@ -42,7 +42,7 @@ function metres(text) {
   const match = text?.trim().match(/^(\d+(?:\.\d+)?)\s*(m|ft)?$/i);
   return match ? Number(match[1]) * (match[2]?.toLowerCase() === 'ft' ? 0.3048 : 1) : null;
 }
-const defaultHeight = 9;
+const defaultHeight = 9, roofHeight = 4, roofDepth = 0.3;   // building=roof is a canopy open underneath
 const buildings = ways.flatMap(way => {
   const t = way.tags;
   if (!t.building && !t['building:part']) return [];
@@ -54,10 +54,11 @@ const buildings = ways.flatMap(way => {
   if (!boxInside(0, -155, 155) || !boxInside(1, -140, 155)) return [];
   const heightTag = metres(t.height);
   const levels = Number(t['building:levels']);
-  const height = heightTag || (levels > 0 ? levels * 3 : defaultHeight);
-  const base = metres(t.min_height) ?? (Number(t['building:min_level']) || 0) * 3;
+  const roof = t.building === 'roof' || t['building:part'] === 'roof';
+  const height = heightTag || (levels > 0 ? levels * 3 : roof ? roofHeight : defaultHeight);
+  const base = metres(t.min_height) ?? (roof ? height - roofDepth : (Number(t['building:min_level']) || 0) * 3);
   if (base >= height) return [];
-  return [{ id: way.id, ...(t.name && { name: t.name }), outline, height: +height.toFixed(2), base,
+  return [{ id: way.id, ...(t.name && { name: t.name }), outline, height: +height.toFixed(2), base: +base.toFixed(2), ...(roof && { roof }),
     heightSource: heightTag ? 'height' : levels > 0 ? 'levels' : 'default' }];
 });
 const roadWidths = { primary: 15, secondary: 13, tertiary: 10, residential: 10, service: 4, living_street: 6, pedestrian: 5 };
@@ -83,7 +84,7 @@ const block = {
   id: 'phoenix-adams', city: 'Phoenix, Arizona', street: 'East Adams Street', limits: 'Central Avenue to 1st Street',
   latitude: origin[0], longitude: origin[1], day: 196, landmark: 209130146, source, bounds,
   dataDate: data.osm3s?.timestamp_osm_base ?? new Date().toISOString(),
-  defaultHeight, buildings, roads, sidewalks,
+  defaultHeight, roofHeight, buildings, roads, sidewalks,
 };
 await writeFile(new URL('../docs/blocks/phoenix-adams.json', import.meta.url), JSON.stringify(block) + '\n');
 console.log(`${block.street}: ${buildings.length} footprints, ${roads.length} road lines, ${sidewalks.length} mapped sidewalks.`);
