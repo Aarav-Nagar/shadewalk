@@ -212,7 +212,7 @@ test('the results table in the README matches the evaluation file', () => {
   const percent = n => `${(n * 100).toFixed(1)}%`;
   assert.equal(realBlocks.length, index.length);
   for (const b of realBlocks) {
-    const row = `| ${b.city.split(',')[0]}, ${b.street} | ${percent(b.before)} | ${percent(b.best)} | ${percent(b.one)} | ${percent(b.both)} | ${b.ties.length ? 'tie' : 'search'} |`;
+    const row = `| ${b.city.split(',')[0]}, ${b.street} | ${percent(b.before)} | ${percent(b.search)} | ${percent(b.one)} | ${percent(b.both)} | ${b.substituted ? 'simple rule' : b.ties.length ? 'tie' : 'search'} |`;
     assert.ok(readme.includes(row), row);
   }
 });

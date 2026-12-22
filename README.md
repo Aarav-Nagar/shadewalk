@@ -36,9 +36,9 @@ Six willow oaks, equal walkers on both sides. All numbers come from `npm run eva
 | Tucson, North Stone Avenue | 42.9% | 17.1% | 14.7% | 11.6% | search |
 | Austin, Congress Avenue | 36.2% | 11.1% | 10.7% | 6.6% | search |
 | Los Angeles, South Spring Street | 39.1% | 7.5% | 6.2% | 5.7% | search |
-| Phoenix, East Adams Street | 46.8% | 31.4% | 31.4% | 16.5% | tie |
+| Phoenix, East Adams Street | 46.8% | 31.2% | 31.4% | 16.5% | simple rule |
 
-In Phoenix the search alone reached 31.2%, slightly less than even spacing on the better side at 31.4%. The page shows the simple plan. So this block is a tie in what we recommend and a small loss for the search.
+In Phoenix the search reached 31.2%, slightly less than even spacing on the better side at 31.4%. The page shows the simple plan and says so.
 
 | Block | Minutes of sun per day on each sidewalk | Spots | Footprints | Heights tagged / from floors / assumed | Sidewalk shade involving a mapped height |
 |---|---|---|---|---|---|

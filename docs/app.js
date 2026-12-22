@@ -420,11 +420,12 @@ function findings() {
   };
   table.replaceChildren();
   row(['Block', 'Search', 'Even, better side', 'Even, both sides'], 'th');
-  for (const r of all) row([r.city.split(',')[0], percent(r.best), percent(r.one), percent(r.both)]);
+  for (const r of all) row([r.city.split(',')[0], percent(r.search), percent(r.one), percent(r.both)]);
   const city = r => r.city.split(',')[0];
-  const wins = all.filter(r => !r.ties.length), tied = all.filter(r => r.ties.length);
+  const wins = all.filter(r => !r.ties.length && !r.substituted), tied = all.filter(r => r.ties.length || r.substituted);
   $('finding-ties').textContent = `${wins.length ? `The search does better than both simple plans in ${list(wins.map(city))}. ` : ''}${tied.map(r =>
-    `${city(r)} is a tie with even spacing on the better side${r.substituted ? `: the search alone reached ${percent(r.search)}, so the simple plan is shown` : ''}.`).join(' ')}`;
+    r.substituted ? `In ${city(r)} the search reached ${percent(r.search)}, just under ${r.substituted === 'even on both sides' ? percent(r.both) : percent(r.one)} for even spacing ${r.substituted.slice(5)}, so the page shows the simple plan.`
+      : `${city(r)} is a tie with ${list(r.ties.map(t => 'even spacing ' + t.slice(5)))}.`).join(' ')}`;
   const worst = (r, names) => r.sensitivity.filter(x => names.includes(x.assumption) && x.shortfall !== undefined)
     .reduce((a, b) => b.shortfall > a.shortfall ? b : a);
   const heights = Math.max(...all.map(r => worst(r, ['Height of untagged buildings', 'Height of one floor', 'Height of open canopies']).shortfall));
