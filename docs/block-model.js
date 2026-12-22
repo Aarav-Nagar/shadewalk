@@ -1,9 +1,18 @@
-﻿import { DEFAULTS, insideOutline, polygonShade, sun, ray, treeShade, value, optimize, evenBoth, evenOneSide } from './engine.js';
+import { DEFAULTS, insideOutline, polygonShade, sun, ray, treeShade, value, optimize, evenBoth, evenOneSide, fits } from './engine.js';
 
 export const BIN = 0.5;
-// Tree pits sit kerbward of each mapped path, about 0.75 m in from the kerb on both sides.
-export const PIT_OFFSET = [2, -1.25];
 export const spacingFor = species => Math.max(8, species.crown * 0.8);
+
+const compass = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+export const compassName = (x, y) => compass[(Math.round(Math.atan2(x, -y) * 4 / Math.PI) + 8) % 8];
+// The street's direction (from its first sidewalk) and what each side is called. y points south.
+export function streetFrame(block) {
+  const [[ax, ay], [bx, by]] = [block.sidewalks[0].points[0], block.sidewalks[0].points.at(-1)];
+  const length = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / length, dy = (by - ay) / length;
+  const sides = [compassName(dy, -dx), compassName(-dy, dx)];
+  const short = sides.map(name => name.replace('north', 'N').replace('south', 'S').replace('east', 'E').replace('west', 'W').toUpperCase());
+  return { dx, dy, length, sides, short };
+}
 
 function along(points, distance) {
   for (let i = 1; i < points.length; i++) {
@@ -19,7 +28,7 @@ function along(points, distance) {
 }
 
 export function sampleBlock(block) {
-  const candidates = [], cells = [], lengths = [];
+  const candidates = [], cells = [], lengths = [], { sides, short } = streetFrame(block);
   for (const { side, points } of block.sidewalks) {
     const length = points.slice(1).reduce((total, [x, y], i) =>
       total + Math.hypot(x - points[i][0], y - points[i][1]), 0);
@@ -30,10 +39,10 @@ export function sampleBlock(block) {
       cells.push({ ...along(points, (start + end) / 2), width: end - start, side });
     }
     for (let distance = 7, index = 1; distance <= length - 7; distance += 5, index++) {
-      const p = along(points, distance), offset = PIT_OFFSET[side];
+      const p = along(points, distance), offset = block.pitOffsets[side];   // puts the pit 0.75 m in from the kerb
       const x = p.x - p.dy * offset, y = p.y + p.dx * offset;
       if (block.buildings.some(b => (b.roof || (b.base ?? 0) < 1.1) && insideOutline(x, y, b.outline))) continue;
-      candidates.push({ id: side * 100 + index, side, distance, x, y, label: `${side ? 'S' : 'N'}${index}` });
+      candidates.push({ id: side * 100 + index, side, distance, x, y, label: `${short[side]}${index}`, sideName: sides[side] });
     }
   }
   return { candidates, cells, lengths };
@@ -47,7 +56,7 @@ export function buildBlock(block, settings = {}) {
     const x = b.outline.map(p => p[0]), y = b.outline.map(p => p[1]);
     return { ...b, bounds: [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)] };
   });
-  const hits = [], minutes = new Float32Array(cells.length);
+  const hits = [], hitHours = [], minutes = new Float32Array(cells.length);
   for (let hour = options.from + BIN / 2; hour < options.to; hour += BIN) {
     const position = sun(options.latitude, options.day, hour);
     if (position.elevation <= 0) continue;
@@ -57,6 +66,7 @@ export function buildBlock(block, settings = {}) {
       if (buildings.some(building => polygonShade(p.x, p.y, u, building))) continue;
       minutes[index] += BIN * 60;
       hits.push({ index, p, u });
+      hitHours.push(hour);
     }
   }
   const candidates = allCandidates.filter(p => !options.blocked.includes(p.id));
@@ -69,7 +79,7 @@ export function buildBlock(block, settings = {}) {
   }
   const weight = Float64Array.from(hits, ({ p }) =>
     (p.side ? 1 - options.footA : options.footA) * p.width / lengths[p.side] * BIN / (options.to - options.from));
-  return { options, candidates, cells, lengths, minutes, hitCells: Uint16Array.from(hits, p => p.index),
+  return { options, candidates, cells, lengths, minutes, hitCells: Uint16Array.from(hits, p => p.index), hitHours: Float32Array.from(hitHours),
     weight, before: weight.reduce((sum, w) => sum + w, 0) };
 }
 
@@ -83,10 +93,39 @@ export function exposure(model, chosen) {
   return minutes;
 }
 
+// Where one set of spots shades that another does not: how sunny that path is, and when.
+export function difference(model, mine, theirs) {
+  const covered = new Set(mine.flatMap(c => [...c.covers]));
+  const extra = [...new Set(theirs.flatMap(c => [...c.covers]))].filter(hit => !covered.has(hit));
+  if (!extra.length) return null;
+  let weight = 0, sun = 0, hour = 0;
+  for (const hit of extra) {
+    const w = model.weight[hit];
+    weight += w;
+    sun += w * model.minutes[model.hitCells[hit]];
+    hour += w * model.hitHours[hit];
+  }
+  return { sunMinutes: Math.round(sun / weight), hour: hour / weight,
+    average: Math.round(model.minutes.reduce((s, m) => s + m, 0) / model.minutes.length) };
+}
+
+// A simple plan can fit fewer trees than the budget. Adding one never loses shade, so use them all.
+function fill(model, plan) {
+  const chosen = [...plan];
+  while (chosen.length < model.options.trees) {
+    const open = model.candidates.filter(c => !chosen.includes(c) && fits(c, chosen, model.options.spacing));
+    if (!open.length) break;
+    chosen.push(open.reduce((a, b) => value(model, [...chosen, b]) > value(model, [...chosen, a]) ? b : a));
+  }
+  return chosen;
+}
+
 export function comparePlans(model) {
-  const both = evenBoth(model), one = evenOneSide(model);
-  const chosen = [optimize(model), both, one].reduce((best, plan) =>
-    plan.length > best.length || (plan.length === best.length && value(model, plan) > value(model, best) + 1e-12) ? plan : best);
-  return { chosen: chosen.map(p => p.id), best: value(model, chosen), both: value(model, both), one: value(model, one),
+  const both = evenBoth(model), one = evenOneSide(model), search = optimize(model);
+  // The search can stall below a simple plan. Then the simple plan is shown, and we say so.
+  const winner = [search, both, one].reduce((best, plan) => value(model, plan) > value(model, best) + 1e-12 ? plan : best);
+  const chosen = fill(model, winner);
+  return { chosen: chosen.map(p => p.id), best: value(model, chosen), search: value(model, search),
+    substituted: winner === search ? null : winner === both ? 'even on both sides' : 'even on the better side', both: value(model, both), one: value(model, one),
     bothCount: both.length, oneCount: one.length };
 }

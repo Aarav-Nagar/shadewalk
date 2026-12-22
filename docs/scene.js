@@ -1,11 +1,13 @@
 import * as T from './vendor/three.module.min.js';
-import { crownShape, ray, sun, EYE } from './engine.js';
+import { crownShape, insideOutline, ray, sun, EYE } from './engine.js';
+import { streetFrame } from './block-model.js';
 
 // Sunlit surfaces are warm, shade is blue-violet. Each entry is [in sun, in shade].
 const palette = {
   lot: ['#ffcd55', '#6d6ac0'], road: ['#f39a4d', '#47459a'], walk: ['#fff0bb', '#8b89d8'],
   kerb: ['#fffaf0', '#b4b2ea'], paint: ['#ffffff', '#c3c1f0'], roof: ['#ffeeb8', '#9c99dc'],
-  wall: ['#ffbd6b', '#55509f'], canopy: ['#fffbe8', '#8481c8'], trunk: ['#a4533f', '#463576'],
+  wall: ['#ffbd6b', '#55509f'], canopy: ['#fffbe8', '#8481c8'], trunk: ['#b8543a', '#4a2f73'],
+  plot: ['#ffe39a', '#8f8bd2'],
 };
 const sky = '#eef3fb';
 const heat = ['#27237a', '#7a4fc0', '#ef5f93', '#ffc233', '#e8540c'].map(n => new T.Color(n));
@@ -71,12 +73,12 @@ export function heatColor(minutes, maximum) {
 
 const clump = new T.IcosahedronGeometry(1, 1);
 const limb = new T.CylinderGeometry(0.55, 1, 1, 7);
-// form: number of clumps, clump size (share of crown radius) and how flat the core is
+// form: number of clumps, clump size (share of crown radius) and size of the hidden core
 const forms = {
-  'willow-oak': { count: 30, size: 0.3, core: 0.72 },
-  'red-maple': { count: 22, size: 0.38, core: 0.76 },
-  'lacebark-elm': { count: 38, size: 0.25, core: 0.66 },
-  crapemyrtle: { count: 24, size: 0.32, core: 0.6 },
+  'willow-oak': { count: 46, size: 0.23, core: 0.58 },
+  'red-maple': { count: 32, size: 0.29, core: 0.62 },
+  'lacebark-elm': { count: 60, size: 0.18, core: 0.52 },
+  crapemyrtle: { count: 34, size: 0.25, core: 0.48 },
 };
 const looks = new Map();
 function look(id) {
@@ -115,13 +117,16 @@ export function treeGroup(tree, species) {
     mesh.rotation.set(random() * 6, random() * 6, random() * 6);
     foliage.add(mesh);
   };
-  add(new T.Vector3(), r * form.core, tones.leaf[0]);
-  const spin = random() * 6;
+  add(new T.Vector3(0, r * 0.12, 0), r * form.core, tones.leaf[0]);
+  const spin = random() * 6, fit = 0.95 + random() * 0.05;   // no two trees quite the same size
   for (let i = 0; i < form.count; i++) {                 // spiral over the sphere, so no side is bare
-    const up = 1 - 2 * (i + 0.5) / form.count, around = i * 2.39996 + spin, flat = Math.sqrt(1 - up * up);
-    const size = r * form.size * (0.82 + random() * 0.3), out = r - size;
+    const up = 1 - 2 * (i + 0.5) / form.count;
+    if (up < -0.72) continue;                            // the underside stays open, so the trunk shows
+    const around = i * 2.39996 + spin + random() * 0.5, flat = Math.sqrt(1 - up * up);
+    const size = r * form.size * (0.65 + random() * 0.6);
+    const out = (r - size - (i % 3 ? random() * r * 0.16 : 0)) * fit;
     const bloom = species.id === 'crapemyrtle' && i % 4 === 2;
-    add(new T.Vector3(Math.cos(around) * flat * out, up * out, Math.sin(around) * flat * out), size,
+    add(new T.Vector3(Math.cos(around) * flat * out, up * out, Math.sin(around) * flat * out), size * fit,
       bloom ? tones.green : tones.leaf[up > 0.35 ? 2 : up > -0.3 ? 1 : 0]);
   }
   const stems = species.id === 'crapemyrtle' ? 3 : 1;
@@ -129,7 +134,7 @@ export function treeGroup(tree, species) {
     const turn = i * Math.PI * 2 / stems + spin, lean = stems > 1 ? r * 0.3 : 0;
     const top = point(tree.x + Math.cos(turn) * lean, tree.y + Math.sin(turn) * lean, height - r * 0.3);
     wood.add(branch(point(tree.x + Math.cos(turn) * lean * 0.2, tree.y + Math.sin(turn) * lean * 0.2),
-      top, (0.16 + species.crown * 0.022) / Math.sqrt(stems), tones.trunk));
+      top, (0.24 + species.crown * 0.03) / Math.sqrt(stems), tones.trunk));
     for (const side of [-1, 1]) wood.add(branch(point(tree.x, tree.y, (height - r) * 0.75),
       point(tree.x + Math.cos(turn + side) * r * 0.55, tree.y + Math.sin(turn + side) * r * 0.55, height - r * 0.25),
       0.11, tones.trunk));
@@ -141,12 +146,20 @@ export function treeGroup(tree, species) {
   return group;
 }
 
-// Buildings between the camera and the south sidewalk would hide it, so they are drawn cut down.
-export function cutAway(block, building) {
-  const south = block.sidewalks[1].points, line = Math.max(...south.map(p => p[1]));
-  const x = building.outline.map(p => p[0]), y = building.outline.map(p => p[1]);
-  return !building.roof && Math.min(...y) > line && Math.min(...y) < line + 60 &&
-    Math.max(...x) > south[0][0] && Math.min(...x) < south.at(-1)[0];
+// The home view looks across the street from one side, turned a little. Buildings on that side are
+// drawn as low footprints so they never hide the sidewalk.
+const turn = 0.36, homeTilt = 0.95;
+export function viewOf(block) {
+  const { dx, dy, length, sides } = streetFrame(block);
+  const beside = sign => block.buildings.filter(b => !b.roof && b.outline.every(([x, y]) => (x * -dy + y * dx) * sign > 4));
+  const bulk = list => list.filter(b => b.outline.some(([x, y]) => Math.hypot(x, y) < 90))
+    .reduce((sum, b) => sum + Math.min(b.height, 60), 0);
+  const sign = bulk(beside(1)) <= bulk(beside(-1)) ? 1 : -1;     // cut the side with less to lose
+  const toward = [-dy * sign, dx * sign];
+  const camera = [toward[0] * Math.cos(turn) + dx * sign * Math.sin(turn), toward[1] * Math.cos(turn) + dy * sign * Math.sin(turn)];
+  const across = block.sidewalks.reduce((sum, s) => sum + Math.abs(s.points[0][0] * -dy + s.points[0][1] * dx), 0) + 5;
+  return { dx, dy, length, sides, sign, across, side: Math.atan2(toward[0], -toward[1]),
+    angle: Math.atan2(camera[0], -camera[1]), heading: Math.atan2(dy, dx), cut: new Set(beside(sign).map(b => b.id)) };
 }
 const stub = 0.7;                                        // drawn height of a cut building, in metres
 
@@ -191,7 +204,7 @@ function flat(x, y, dx, dy, length, width, material, height) {
 }
 
 // Kerbs, carriageways, then paint. Kerbs sit under every road, so junctions join cleanly.
-function addStreets(scene, block) {
+function addStreets(scene, block, street) {
   const kerb = surface('kerb'), road = surface('road'), paint = surface('paint');
   for (const { segments, width } of block.roads) for (const [[x, y], [ex, ey]] of segments) {
     const length = Math.hypot(ex - x, ey - y);
@@ -204,12 +217,15 @@ function addStreets(scene, block) {
       scene.add(flat(x + dx * at, y + dy * at, dx, dy, 3, 0.3, paint, 0.06));
   }
   // Crosswalks at the two ends of the studied block, set just inside each sidewalk.
-  const ends = block.sidewalks[0].points;
-  for (const [x, inward] of [[ends[0][0], 1], [ends.at(-1)[0], -1]])
-    for (let y = -4.2; y <= 4.3; y += 1.4) scene.add(flat(x + inward * 1.6, y, 1, 0, 3, 0.65, paint, 0.08));
+  const ends = block.sidewalks[0].points, { dx, dy } = street, half = block.roadWidth / 2 - 0.8;
+  for (const [[x, y], inward] of [[ends[0], 1], [ends.at(-1), -1]]) {
+    const along = x * dx + y * dy + inward * 1.6;
+    for (let across = -half; across <= half; across += 1.4)
+      scene.add(flat(dx * along - dy * across, dy * along + dx * across, dx, dy, 3, 0.65, paint, 0.08));
+  }
 }
 
-function treePit(spot) {
+function treePit(spot, heading) {
   const pit = new T.Group();
   const paint = color => new T.MeshBasicMaterial({ color });
   const part = (w, h, color, lift, turn = 0) => {
@@ -225,6 +241,7 @@ function treePit(spot) {
   const plus = [part(1.05, 0.3, '#1d1b52', 0.03), part(0.3, 1.05, '#1d1b52', 0.03)];
   const cross = [part(2, 0.4, '#ffffff', 0.04, Math.PI / 4), part(2, 0.4, '#ffffff', 0.04, -Math.PI / 4)];
   pit.position.copy(point(spot.x, spot.y, EYE + 0.08));
+  pit.rotation.y = -heading;
   pit.userData.spot = spot.id;
   pit.userData.paint = status => {
     soil.material.color.set({ open: '#fff0bb', planted: '#2f7d46', search: '#2f7d46', blocked: '#1d1b52' }[status]);
@@ -235,21 +252,25 @@ function treePit(spot) {
 }
 
 // Camera: the block is framed inside the part of the canvas that no panel covers.
-export function frame(width, height, insets, angle, tilt, zoom) {
+export function frame(width, height, insets, view, angle, tilt, zoom) {
   const free = { w: Math.max(120, width - insets.left - insets.right), h: Math.max(120, height - insets.top - insets.bottom) };
-  const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
-  const need = { w: 104 * c + 20 * s + 6, h: (104 * s + 20 * c) * Math.sin(tilt) + 14 };
+  const c = Math.abs(Math.cos(angle - view.side)), s = Math.abs(Math.sin(angle - view.side));
+  const need = { w: (view.length + 5) * c + view.across * s + 6, h: ((view.length + 5) * s + view.across * c) * Math.sin(tilt) + 14 };
   const unit = Math.max(need.w / free.w, need.h / free.h) / zoom;     // metres per pixel
   const cx = insets.left + free.w / 2, cy = insets.top + free.h / 2;
-  return { left: -cx * unit, right: (width - cx) * unit, top: cy * unit, bottom: -(height - cy) * unit };
+  return { left: -cx * unit, right: (width - cx) * unit, top: cy * unit, bottom: -(height - cy) * unit, unit };
 }
-const homeTilt = 0.95;
-const homeAngle = ratio => Math.PI - (ratio < 1.25 ? 0.42 : 0.36);
+// On a phone the view starts close enough that neighbouring tree pits are 44 px apart.
+function startZoom(width, height, insets, view) {
+  if (width > 640) return 1;
+  return Math.max(1, frame(width, height, insets, view, view.angle, homeTilt, 1).unit * 9.6);
+}
 
-export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, onTouch) {
+export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, onTouch, focus) {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { antialias: true });
-  if (!gl) return makeFallback(host, block, layout, onSpot, insetsOf);
+  const view = viewOf(block);
+  if (!gl) return makeFallback(host, block, layout, onSpot, insetsOf, view);
   const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.shadowMap.enabled = true;
@@ -260,6 +281,7 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera();
   const target = point(0, 0, 3);
+  const reach = 1500;                                    // far enough to hold towers down the street
   const sunLight = new T.DirectionalLight(0xffffff, 1);
   sunLight.castShadow = true;
   const texels = Math.min(innerWidth, innerHeight) < 700 ? 2048 : 4096;
@@ -267,25 +289,37 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
   sunLight.shadow.camera.left = sunLight.shadow.camera.bottom = -165;
   sunLight.shadow.camera.right = sunLight.shadow.camera.top = 165;
   sunLight.shadow.camera.near = 1;
-  sunLight.shadow.camera.far = 690;
-  sunLight.shadow.bias = -0.0002;
+  sunLight.shadow.camera.far = reach * 2;
+  sunLight.shadow.bias = -0.00005;
   sunLight.shadow.normalBias = 0.05;
   scene.add(sunLight, sunLight.target, flat(0, 0, 1, 0, 1800, 1800, surface('lot'), 0));
-  addStreets(scene, block);
+  addStreets(scene, block, view);
 
   const roof = surface('roof'), wall = surface('wall', { wall: true }), canopy = surface('canopy', { opacity: 0.2 });
   const windows = surface('window', { colors: ['#b9728c', '#3b3584'] });
   windows.side = T.DoubleSide;
   const canopyEdge = new T.LineBasicMaterial({ color: '#ffffff' });
   const parapet = new T.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7 });
+  const plot = surface('plot'), plotEdge = new T.LineBasicMaterial({ color: '#d9702f' });
   const solid = [];
+  let flats = 0;
+  const size = b => Math.abs(b.outline.reduce((s, [x, y], i) => {
+    const [a, c] = b.outline[(i + 1) % b.outline.length];
+    return s + x * c - a * y;
+  }, 0));
+  const nested = part => block.buildings.some(b => b !== part && view.cut.has(b.id) && size(b) > size(part) &&
+    insideOutline(...part.outline.reduce(([x, y], [a, c]) => [x + a / part.outline.length, y + c / part.outline.length], [0, 0]), b.outline));
   for (const building of block.buildings) {
     const geometry = buildingGeometry(building);
-    if (cutAway(block, building)) {                      // a low drawing, with the full height still casting
+    if (view.cut.has(building.id)) {                     // a low footprint; the full height still casts
       const caster = new T.Mesh(geometry, unseen);
       caster.castShadow = true;
-      const low = buildingGeometry({ ...building, height: stub });
-      scene.add(caster, new T.Mesh(low, [roof, wall]), new T.LineSegments(new T.EdgesGeometry(low, 25), canopyEdge));
+      const low = buildingGeometry({ ...building, base: 0, height: stub + (flats++ % 40) * 0.004 });
+      scene.add(caster, new T.Mesh(low, plot));
+      if (!nested(building)) {                           // one crisp edge per footprint, none for parts inside it
+        const top = building.outline.map(([x, y]) => point(x, y, stub + 0.2));
+        scene.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(top), plotEdge));
+      }
       continue;
     }
     const mass = new T.Mesh(geometry, building.roof ? canopy : [roof, wall]);
@@ -310,11 +344,11 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     return band;
   });
   const pits = layout.candidates.map(p => {
-    const pit = treePit(p);
+    const pit = treePit(p, view.heading);
     scene.add(pit);
     return pit;
   });
-  const place = block.buildings.find(b => b.id === block.landmark);
+  const place = block.buildings.find(b => b.id === block.landmark && !view.cut.has(b.id));
   const landmark = place && document.createElement('span');
   let anchor;
   if (landmark) {
@@ -329,9 +363,13 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
   scene.add(trees);
   const hit = new T.Raycaster();
   let rect = host.getBoundingClientRect(), gesture;
-  let home = homeAngle(rect.width / rect.height);
-  let idealAngle = home, idealTilt = homeTilt, idealZoom = 1;
-  let angle = idealAngle, tilt = idealTilt, zoom = idealZoom, pending = 0, state;
+  const half = view.length / 2;
+  const home = () => {
+    const z = startZoom(rect.width, rect.height, insetsOf(), view);
+    return { zoom: z, pan: z > 1.2 ? T.MathUtils.clamp(focus(), -half, half) : 0 };
+  };
+  let idealAngle = view.angle, idealTilt = homeTilt, { zoom: idealZoom, pan: idealPan } = home();
+  let angle = idealAngle, tilt = idealTilt, zoom = idealZoom, pan = idealPan, pending = 0, state, moved = false;
   const pointers = new Map();
 
   function draw() {
@@ -340,9 +378,13 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     angle += (idealAngle - angle) * ease;
     tilt += (idealTilt - tilt) * ease;
     zoom += (idealZoom - zoom) * ease;
-    Object.assign(camera, frame(rect.width, rect.height, insetsOf(), angle, tilt, zoom), { near: 1, far: 900 });
-    camera.position.set(330 * Math.sin(angle) * Math.cos(tilt), 330 * Math.sin(tilt), -330 * Math.cos(angle) * Math.cos(tilt));
+    pan += (idealPan - pan) * ease;
+    const { unit, ...bounds } = frame(rect.width, rect.height, insetsOf(), view, angle, tilt, zoom);
+    Object.assign(camera, bounds, { near: 1, far: 1200 });
+    target.set(view.dx * pan, 3, view.dy * pan);
+    camera.position.set(500 * Math.sin(angle) * Math.cos(tilt), 500 * Math.sin(tilt), -500 * Math.cos(angle) * Math.cos(tilt)).add(target);
     camera.lookAt(target);
+    host.dataset.camera = JSON.stringify([Math.sin(angle) * Math.cos(tilt), -Math.cos(angle) * Math.cos(tilt), Math.sin(tilt)]);
     host.style.setProperty('--north', `${Math.atan2(Math.sin(angle), Math.cos(angle) * Math.sin(tilt)) * 180 / Math.PI}deg`);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -354,15 +396,13 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
       landmark.style.left = `${x}px`;
       landmark.style.top = `${y}px`;
     }
-    if (Math.abs(idealAngle - angle) + Math.abs(idealTilt - tilt) + Math.abs(idealZoom - zoom) > 0.002) redraw();
+    if (Math.abs(idealAngle - angle) + Math.abs(idealTilt - tilt) + Math.abs(idealZoom - zoom) + Math.abs(idealPan - pan) / 20 > 0.002) redraw();
   }
   function redraw() { if (!pending) pending = requestAnimationFrame(draw); }
   new ResizeObserver(() => {
     rect = host.getBoundingClientRect();
     if (rect.width && rect.height) {
-      const next = homeAngle(rect.width / rect.height);
-      if (idealAngle === home) idealAngle = angle = next;
-      home = next;
+      if (!moved) { const start = home(); idealZoom = zoom = start.zoom; idealPan = pan = start.pan; }
       renderer.setSize(rect.width, rect.height, false);
       draw();
     }
@@ -384,7 +424,7 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     rect = host.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width * 2 - 1;
     const y = 1 - (event.clientY - rect.top) / rect.height * 2;
-    const radius = event.pointerType === 'touch' ? 20 : 14;
+    const radius = event.pointerType === 'touch' ? 22 : 14;
     const nearest = pits.map(pit => {
       const [sx, sy] = screen(pit.position);
       return { pit, gap: Math.hypot(event.clientX - rect.left - sx, event.clientY - rect.top - sy) };
@@ -405,34 +445,54 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     if (!cover || cover.distance > hit.ray.origin.distanceTo(nearest.pit.position)) onSpot(nearest.pit.userData.spot);
   }
   function zoomBy(factor) {
-    idealZoom = T.MathUtils.clamp(idealZoom * factor, 0.62, 2.6);
+    moved = true;
+    idealZoom = T.MathUtils.clamp(idealZoom * factor, 0.62, 7);
     redraw();
   }
-  function distance() {
-    const [a, b] = [...pointers.values()];
-    return Math.hypot(a.x - b.x, a.y - b.y);
+  function panBy(metres) {
+    moved = true;
+    idealPan = T.MathUtils.clamp(idealPan + metres, -half, half);
+    redraw();
   }
+  // Drag distance on screen, turned into metres along the street.
+  function panPixels(dx, dy) {
+    const a = screen(point(view.dx * pan, view.dy * pan, EYE)), b = screen(point(view.dx * (pan + 10), view.dy * (pan + 10), EYE));
+    const ux = (b[0] - a[0]) / 10, uy = (b[1] - a[1]) / 10;
+    panBy(-(dx * ux + dy * uy) / (ux * ux + uy * uy || 1));
+    idealPan = T.MathUtils.clamp(idealPan, -half, half);
+    pan = idealPan;
+  }
+  const middle = () => {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
   canvas.addEventListener('pointerdown', e => {
     onTouch();
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) gesture = { x: e.clientX, y: e.clientY, moved: false };
-    if (pointers.size === 2) { gesture.pinch = distance(); gesture.moved = true; }
+    if (pointers.size === 2) { gesture.last = middle(); gesture.moved = true; }
   });
   canvas.addEventListener('pointermove', e => {
     const previous = pointers.get(e.pointerId);
     if (!previous) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
-      const gap = distance();
-      if (gap > 0 && gesture.pinch > 0) zoomBy(gap / gesture.pinch);
-      gesture.pinch = gap;
-    } else if (gesture.moved || Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 5) {
+      const now = middle();
+      if (now.gap > 0 && gesture.last.gap > 0) zoomBy(now.gap / gesture.last.gap);
+      panPixels(now.x - gesture.last.x, now.y - gesture.last.y);
+      gesture.last = now;
+    } else if (gesture.moved || Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 8) {
       gesture.moved = true;
-      idealAngle -= (e.clientX - previous.x) * 0.007;
-      idealTilt = T.MathUtils.clamp(idealTilt + (e.clientY - previous.y) * 0.006, 0.55, 1.48);
-      redraw();
+      // A finger slides along the street (up and down scrolls the page). A mouse orbits, or slides with Shift.
+      if (e.pointerType === 'touch' || e.shiftKey) panPixels(e.clientX - previous.x, e.clientY - previous.y);
+      else {
+        moved = true;
+        idealAngle -= (e.clientX - previous.x) * 0.007;
+        idealTilt = T.MathUtils.clamp(idealTilt + (e.clientY - previous.y) * 0.006, 0.55, 1.48);
+        redraw();
+      }
     }
   });
   canvas.addEventListener('pointerup', e => {
@@ -447,15 +507,18 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
   }, { passive: false });
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
-  canvas.setAttribute('aria-label', '3D street map. Use arrow keys to orbit, plus and minus to zoom. Use the planting spot menu to select a spot.');
+  canvas.setAttribute('aria-label', '3D street map. Arrow keys orbit, Shift with arrow keys slides along the street, plus and minus zoom. The planting spot menu selects any spot.');
   canvas.addEventListener('keydown', e => {
     if (e.key === '+' || e.key === '=') zoomBy(1.2);
     else if (e.key === '-') zoomBy(1 / 1.2);
+    else if (e.shiftKey && e.key === 'ArrowLeft') panBy(-8 * view.sign);
+    else if (e.shiftKey && e.key === 'ArrowRight') panBy(8 * view.sign);
     else if (e.key === 'ArrowLeft') idealAngle -= 0.18;
     else if (e.key === 'ArrowRight') idealAngle += 0.18;
     else if (e.key === 'ArrowUp') idealTilt = Math.min(1.48, idealTilt + 0.12);
     else if (e.key === 'ArrowDown') idealTilt = Math.max(0.55, idealTilt - 0.12);
     else return;
+    moved = true;
     onTouch();
     e.preventDefault();
     redraw();
@@ -464,7 +527,7 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
   const low = new T.Color(), noon = new T.Color('#ffffff');
   function setTime(hour) {
     const position = sun(block.latitude, block.day, hour), direction = ray(90, position);
-    sunLight.position.copy(point(direction[0] * 320, direction[1] * 320, direction[2] * 320));
+    sunLight.position.copy(point(direction[0] * reach, direction[1] * reach, direction[2] * reach));
     low.set(hour < 12 ? '#dce6ff' : '#ffb27a');          // cool mornings, warm evenings
     sunTint.value.copy(low).lerp(noon, T.MathUtils.smoothstep(position.elevation, 12, 65));
     redraw();
@@ -474,7 +537,20 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     setTime,
     zoomBy,
     redraw,
-    resetView() { idealAngle = home; idealTilt = homeTilt; idealZoom = 1; redraw(); },
+    resetView() {
+      moved = false;
+      idealAngle = view.angle;
+      idealTilt = homeTilt;
+      ({ zoom: idealZoom, pan: idealPan } = home());
+      redraw();
+    },
+    show(spot) {                                         // slide a spot chosen from the menu into view
+      const [x] = screen(point(spot.x, spot.y, EYE)), edge = insetsOf();
+      if (x < edge.left + 20 || x > rect.width - edge.right - 20) {
+        idealPan = T.MathUtils.clamp(spot.x * view.dx + spot.y * view.dy, -half, half);
+        redraw();
+      }
+    },
     update(next) {
       state = next;
       for (const pit of pits) pit.userData.paint(state.status(pit.userData.spot));
@@ -493,13 +569,16 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
   };
 }
 
-function makeFallback(host, block, layout, onSpot, insetsOf) {
+function makeFallback(host, block, layout, onSpot, insetsOf, view) {
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Flat street map. Use the planting spot menu to select a spot.');
   host.prepend(canvas);
   let hour = 14, state, rect, scale, origin, zoom = 1;
-  const coordinate = (x, y) => [origin[0] + x * scale, origin[1] + y * scale];
+  const toward = [Math.sin(view.side), -Math.cos(view.side)], right = [toward[1], -toward[0]];
+  const flatly = (x, y) => [x * right[0] + y * right[1], x * toward[0] + y * toward[1]];
+  const coordinate = (x, y) => flatly(x, y).map((n, i) => origin[i] + n * scale);
+  host.style.setProperty('--north', `${Math.atan2(-right[1], toward[1]) * 180 / Math.PI}deg`);
   host.screenOf = id => { const p = layout.candidates.find(c => c.id === id); return coordinate(p.x, p.y); };
   function path(points) {
     ctx.beginPath();
@@ -512,7 +591,7 @@ function makeFallback(host, block, layout, onSpot, insetsOf) {
     canvas.height = rect.height * dpr;
     ctx.scale(dpr, dpr);
     const free = [rect.width - edge.left - edge.right, rect.height - edge.top - edge.bottom];
-    scale = Math.min(free[0] / 112, free[1] / 48) * zoom;
+    scale = Math.min(free[0] / (view.length + 14), free[1] / (view.across + 28)) * zoom;
     origin = [edge.left + free[0] / 2, edge.top + free[1] / 2];
     ctx.fillStyle = palette.lot[0];
     ctx.fillRect(0, 0, rect.width, rect.height);
@@ -546,7 +625,7 @@ function makeFallback(host, block, layout, onSpot, insetsOf) {
       const crown = crownShape(p, state.species.crown, state.species.treeHeight);
       const at = shift(p.x, p.y, crown.height);
       const oval = new Path2D();
-      oval.ellipse(...coordinate(...at), crown.radius * scale / u[2], crown.radius * scale, Math.atan2(u[1], u[0]), 0, Math.PI * 2);
+      oval.ellipse(...coordinate(...at), crown.radius * scale / u[2], crown.radius * scale, Math.atan2(...flatly(u[0], u[1]).reverse()), 0, Math.PI * 2);
       shadows.addPath(oval);
     }
     ctx.globalAlpha = 0.72;
@@ -597,6 +676,7 @@ function makeFallback(host, block, layout, onSpot, insetsOf) {
     update(next) { state = next; draw(); },
     setTime(next) { hour = next; draw(); },
     redraw: draw,
+    show() {},
     zoomBy(factor) { zoom = T.MathUtils.clamp(zoom * factor, 0.7, 2.3); draw(); },
     resetView() { zoom = 1; draw(); },
   };

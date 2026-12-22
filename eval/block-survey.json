@@ -1,0 +1,220 @@
+[
+ {
+  "id": "phoenix-adams",
+  "city": "Phoenix, Arizona",
+  "street": "East Adams Street",
+  "bearing": 90,
+  "lengthMetres": 91,
+  "spots": 33,
+  "sides": [
+   {
+    "sunMinutes": 8,
+    "spread": 30
+   },
+   {
+    "sunMinutes": 498,
+    "spread": 20
+   }
+  ],
+  "mappedSidewalkShare": [
+   1,
+   1
+  ],
+  "footprints": 93,
+  "knownHeightShareOfFootprints": 0.73,
+  "knownHeightShareOfShade": 0.22
+ },
+ {
+  "id": "tucson-congress",
+  "city": "Tucson, Arizona",
+  "street": "East Congress Street",
+  "rejected": "tucson-congress: no mapped sidewalk on side 1"
+ },
+ {
+  "id": "tucson-stone",
+  "city": "Tucson, Arizona",
+  "street": "North Stone Avenue",
+  "bearing": 172,
+  "lengthMetres": 92,
+  "spots": 32,
+  "sides": [
+   {
+    "sunMinutes": 257,
+    "spread": 110
+   },
+   {
+    "sunMinutes": 206,
+    "spread": 93
+   }
+  ],
+  "mappedSidewalkShare": [
+   1,
+   0.97
+  ],
+  "footprints": 380,
+  "knownHeightShareOfFootprints": 0.78,
+  "knownHeightShareOfShade": 0.9
+ },
+ {
+  "id": "austin-congress",
+  "city": "Austin, Texas",
+  "street": "Congress Avenue",
+  "bearing": 18,
+  "lengthMetres": 90,
+  "spots": 32,
+  "sides": [
+   {
+    "sunMinutes": 180,
+    "spread": 54
+   },
+   {
+    "sunMinutes": 211,
+    "spread": 62
+   }
+  ],
+  "mappedSidewalkShare": [
+   1,
+   0.88
+  ],
+  "footprints": 95,
+  "knownHeightShareOfFootprints": 0.6,
+  "knownHeightShareOfShade": 0.94
+ },
+ {
+  "id": "austin-6th",
+  "city": "Austin, Texas",
+  "street": "East 6th Street",
+  "bearing": 108,
+  "lengthMetres": 90,
+  "spots": 32,
+  "sides": [
+   {
+    "sunMinutes": 468,
+    "spread": 21
+   },
+   {
+    "sunMinutes": 162,
+    "spread": 41
+   }
+  ],
+  "mappedSidewalkShare": [
+   1.01,
+   1.01
+  ],
+  "footprints": 115,
+  "knownHeightShareOfFootprints": 0.42,
+  "knownHeightShareOfShade": 0.37
+ },
+ {
+  "id": "miami-flagler",
+  "city": "Miami, Florida",
+  "street": "East Flagler Street",
+  "bearing": 88,
+  "lengthMetres": 148,
+  "spots": 52,
+  "sides": [
+   {
+    "sunMinutes": 332,
+    "spread": 104
+   },
+   {
+    "sunMinutes": 425,
+    "spread": 100
+   }
+  ],
+  "mappedSidewalkShare": [
+   0.99,
+   0.78
+  ],
+  "footprints": 178,
+  "knownHeightShareOfFootprints": 0.72,
+  "knownHeightShareOfShade": 0.79
+ },
+ {
+  "id": "miami-1st",
+  "city": "Miami, Florida",
+  "street": "Northeast 1st Street",
+  "rejected": "miami-1st: no mapped sidewalk on side 0"
+ },
+ {
+  "id": "la-broadway",
+  "city": "Los Angeles, California",
+  "street": "South Broadway",
+  "bearing": 37,
+  "lengthMetres": 184,
+  "spots": 70,
+  "sides": [
+   {
+    "sunMinutes": 191,
+    "spread": 51
+   },
+   {
+    "sunMinutes": 210,
+    "spread": 65
+   }
+  ],
+  "mappedSidewalkShare": [
+   0.98,
+   0.96
+  ],
+  "footprints": 119,
+  "knownHeightShareOfFootprints": 0.98,
+  "knownHeightShareOfShade": 1
+ },
+ {
+  "id": "la-spring",
+  "city": "Los Angeles, California",
+  "street": "South Spring Street",
+  "bearing": 37,
+  "lengthMetres": 184,
+  "spots": 70,
+  "sides": [
+   {
+    "sunMinutes": 199,
+    "spread": 72
+   },
+   {
+    "sunMinutes": 223,
+    "spread": 51
+   }
+  ],
+  "mappedSidewalkShare": [
+   0.99,
+   0.99
+  ],
+  "footprints": 122,
+  "knownHeightShareOfFootprints": 0.99,
+  "knownHeightShareOfShade": 1
+ },
+ {
+  "id": "atlanta-peachtree",
+  "city": "Atlanta, Georgia",
+  "street": "Peachtree Street Northeast",
+  "bearing": 1,
+  "lengthMetres": 123,
+  "spots": 44,
+  "sides": [
+   {
+    "sunMinutes": 178,
+    "spread": 50
+   },
+   {
+    "sunMinutes": 127,
+    "spread": 68
+   }
+  ],
+  "mappedSidewalkShare": [
+   1.01,
+   1.01
+  ],
+  "footprints": 109,
+  "knownHeightShareOfFootprints": 0.74,
+  "knownHeightShareOfShade": 0.95
+ },
+ {
+  "id": "atlanta-broad",
+  "city": "Atlanta, Georgia",
+  "street": "Broad Street Northwest",
+  "rejected": "atlanta-broad: no room for tree pits between kerb and sidewalk (8.174309375493273,5.770730118749533)"
+ }
+]

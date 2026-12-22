@@ -1,32 +1,759 @@
 {
  "realBlocks": [
   {
-   "id": "phoenix-adams",
-   "canopies": 8,
-   "canopySensitivity": [
+   "id": "tucson-stone",
+   "city": "Tucson, Arizona",
+   "street": "North Stone Avenue",
+   "bearing": 172,
+   "sides": [
+    "east",
+    "west"
+   ],
+   "sunMinutes": [
+    257,
+    206
+   ],
+   "before": 0.4285,
+   "best": 0.1714,
+   "both": 0.1158,
+   "one": 0.1466,
+   "search": 0.1714,
+   "substituted": null,
+   "ties": [],
+   "chosen": [
+    111,
+    113,
+    14,
+    10,
+    101,
+    116
+   ],
+   "labels": [
+    "W11",
+    "W13",
+    "E14",
+    "E10",
+    "W1",
+    "W16"
+   ],
+   "bothCount": 6,
+   "oneCount": 6,
+   "candidates": 32,
+   "sampleCells": 94,
+   "footprints": 380,
+   "tagged": 290,
+   "fromLevels": 8,
+   "defaulted": 82,
+   "canopies": 5,
+   "mappedSidewalkShare": [
+    1,
+    0.97
+   ],
+   "dataDate": "2026-12-22T17:55:19.686Z",
+   "searchCheck": {
+    "candidates": 11,
+    "trees": 3,
+    "search": 0.0916,
+    "exact": 0.0916
+   },
+   "sensitivity": [
     {
-     "roofHeight": 4,
-     "before": 0.4684,
-     "best": 0.3139,
-     "both": 0.165,
-     "one": 0.3139
+     "assumption": "Height of untagged buildings",
+     "value": "6 m",
+     "before": 0.4569,
+     "best": 0.1749,
+     "both": 0.12,
+     "one": 0.1466,
+     "basePlan": 0.1749,
+     "shortfall": 0
     },
     {
-     "roofHeight": 6,
-     "before": 0.4744,
-     "best": 0.3139,
-     "both": 0.165,
-     "one": 0.3139
+     "assumption": "Height of untagged buildings",
+     "value": "9 m",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466,
+     "basePlan": 0.1714,
+     "shortfall": 0
     },
     {
-     "roofHeight": 9,
-     "before": 0.7021,
-     "best": 0.3139,
-     "both": 0.2483,
-     "one": 0.3139
+     "assumption": "Height of untagged buildings",
+     "value": "15 m",
+     "before": 0.4137,
+     "best": 0.1667,
+     "both": 0.1111,
+     "one": 0.1466,
+     "basePlan": 0.1655,
+     "shortfall": 0.0071
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "3 m",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466,
+     "basePlan": 0.1714,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "3.5 m",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466,
+     "basePlan": 0.1714,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "4 m",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466,
+     "basePlan": 0.1714,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "4 m",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466,
+     "basePlan": 0.1714,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "6 m",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466,
+     "basePlan": 0.1714,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "9 m",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466,
+     "basePlan": 0.1714,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree species",
+     "value": "crapemyrtle",
+     "before": 0.4285,
+     "best": 0.0739,
+     "both": 0.0372,
+     "one": 0.0579,
+     "basePlan": 0.0485,
+     "shortfall": 0.344
+    },
+    {
+     "assumption": "Tree species",
+     "value": "willow-oak",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466,
+     "basePlan": 0.1714,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree species",
+     "value": "red-maple",
+     "before": 0.4285,
+     "best": 0.1909,
+     "both": 0.1277,
+     "one": 0.1673,
+     "basePlan": 0.1891,
+     "shortfall": 0.0093
+    },
+    {
+     "assumption": "Tree species",
+     "value": "lacebark-elm",
+     "before": 0.4285,
+     "best": 0.2128,
+     "both": 0.1519,
+     "one": 0.1773,
+     "basePlan": 0.2074,
+     "shortfall": 0.025
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "3 trees",
+     "before": 0.4285,
+     "best": 0.1034,
+     "both": 0.0544,
+     "one": 0.0674
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "6 trees",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "9 trees",
+     "before": 0.4285,
+     "best": 0.2317,
+     "both": 0.1874,
+     "one": 0.1743
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.3",
+     "before": 0.4098,
+     "best": 0.1855,
+     "both": 0.1097,
+     "one": 0.1688,
+     "basePlan": 0.1643,
+     "shortfall": 0.1141
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.5",
+     "before": 0.4285,
+     "best": 0.1714,
+     "both": 0.1158,
+     "one": 0.1466,
+     "basePlan": 0.1714,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.7",
+     "before": 0.4472,
+     "best": 0.1865,
+     "both": 0.122,
+     "one": 0.1433,
+     "basePlan": 0.1785,
+     "shortfall": 0.0431
     }
    ],
+   "knownHeightShareOfShade": 0.9
+  },
+  {
+   "id": "austin-congress",
+   "city": "Austin, Texas",
+   "street": "Congress Avenue",
+   "bearing": 18,
+   "sides": [
+    "east",
+    "west"
+   ],
+   "sunMinutes": [
+    180,
+    211
+   ],
+   "before": 0.3617,
+   "best": 0.1105,
+   "both": 0.0664,
+   "one": 0.1069,
+   "search": 0.1105,
+   "substituted": null,
+   "ties": [],
+   "chosen": [
+    109,
+    112,
+    101,
+    115,
+    107,
+    16
+   ],
+   "labels": [
+    "W9",
+    "W12",
+    "W1",
+    "W15",
+    "W7",
+    "E16"
+   ],
+   "bothCount": 6,
+   "oneCount": 6,
+   "candidates": 32,
+   "sampleCells": 92,
+   "footprints": 95,
+   "tagged": 19,
+   "fromLevels": 38,
+   "defaulted": 38,
+   "canopies": 0,
+   "mappedSidewalkShare": [
+    1,
+    0.88
+   ],
+   "dataDate": "2026-12-22T17:55:22.069Z",
+   "searchCheck": {
+    "candidates": 11,
+    "trees": 3,
+    "search": 0.0598,
+    "exact": 0.0598
+   },
+   "sensitivity": [
+    {
+     "assumption": "Height of untagged buildings",
+     "value": "6 m",
+     "before": 0.378,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069,
+     "basePlan": 0.1105,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of untagged buildings",
+     "value": "9 m",
+     "before": 0.3617,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069,
+     "basePlan": 0.1105,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of untagged buildings",
+     "value": "15 m",
+     "before": 0.34,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069,
+     "basePlan": 0.1105,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "3 m",
+     "before": 0.3617,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069,
+     "basePlan": 0.1105,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "3.5 m",
+     "before": 0.3551,
+     "best": 0.1099,
+     "both": 0.0664,
+     "one": 0.1063,
+     "basePlan": 0.1099,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "4 m",
+     "before": 0.3454,
+     "best": 0.1063,
+     "both": 0.0628,
+     "one": 0.0996,
+     "basePlan": 0.1063,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "4 m",
+     "before": 0.3617,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069,
+     "basePlan": 0.1105,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "6 m",
+     "before": 0.3617,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069,
+     "basePlan": 0.1105,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "9 m",
+     "before": 0.3617,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069,
+     "basePlan": 0.1105,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree species",
+     "value": "crapemyrtle",
+     "before": 0.3617,
+     "best": 0.0066,
+     "both": 0.0018,
+     "one": 0.0036,
+     "basePlan": 0.0048,
+     "shortfall": 0.2727
+    },
+    {
+     "assumption": "Tree species",
+     "value": "willow-oak",
+     "before": 0.3617,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069,
+     "basePlan": 0.1105,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree species",
+     "value": "red-maple",
+     "before": 0.3617,
+     "best": 0.1238,
+     "both": 0.0755,
+     "one": 0.1232,
+     "basePlan": 0.1232,
+     "shortfall": 0.0049
+    },
+    {
+     "assumption": "Tree species",
+     "value": "lacebark-elm",
+     "before": 0.3617,
+     "best": 0.1353,
+     "both": 0.0815,
+     "one": 0.1353,
+     "basePlan": 0.1286,
+     "shortfall": 0.0491
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "3 trees",
+     "before": 0.3617,
+     "best": 0.0598,
+     "both": 0.0236,
+     "one": 0.0531
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "6 trees",
+     "before": 0.3617,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "9 trees",
+     "before": 0.3617,
+     "best": 0.1407,
+     "both": 0.093,
+     "one": 0.1365
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.3",
+     "before": 0.3731,
+     "best": 0.1522,
+     "both": 0.0824,
+     "one": 0.1496,
+     "basePlan": 0.1431,
+     "shortfall": 0.0595
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.5",
+     "before": 0.3617,
+     "best": 0.1105,
+     "both": 0.0664,
+     "one": 0.1069,
+     "basePlan": 0.1105,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.7",
+     "before": 0.3504,
+     "best": 0.0779,
+     "both": 0.0505,
+     "one": 0.0641,
+     "basePlan": 0.0779,
+     "shortfall": 0
+    }
+   ],
+   "knownHeightShareOfShade": 0.94
+  },
+  {
+   "id": "la-spring",
+   "city": "Los Angeles, California",
+   "street": "South Spring Street",
+   "bearing": 37,
+   "sides": [
+    "southeast",
+    "northwest"
+   ],
+   "sunMinutes": [
+    199,
+    223
+   ],
+   "before": 0.391,
+   "best": 0.0753,
+   "both": 0.0573,
+   "one": 0.0615,
+   "search": 0.0753,
+   "substituted": null,
+   "ties": [],
+   "chosen": [
+    114,
+    117,
+    119,
+    125,
+    130,
+    14
+   ],
+   "labels": [
+    "NW14",
+    "NW17",
+    "NW19",
+    "NW25",
+    "NW30",
+    "SE14"
+   ],
+   "bothCount": 6,
+   "oneCount": 6,
+   "candidates": 70,
+   "sampleCells": 186,
+   "footprints": 122,
+   "tagged": 115,
+   "fromLevels": 6,
+   "defaulted": 1,
+   "canopies": 0,
+   "mappedSidewalkShare": [
+    0.99,
+    0.99
+   ],
+   "dataDate": "2026-12-22T17:55:31.820Z",
+   "searchCheck": {
+    "candidates": 24,
+    "trees": 3,
+    "search": 0.0409,
+    "exact": 0.0409
+   },
+   "sensitivity": [
+    {
+     "assumption": "Height of untagged buildings",
+     "value": "6 m",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of untagged buildings",
+     "value": "9 m",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of untagged buildings",
+     "value": "15 m",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "3 m",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "3.5 m",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "4 m",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "4 m",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "6 m",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "9 m",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree species",
+     "value": "crapemyrtle",
+     "before": 0.391,
+     "best": 0.0379,
+     "both": 0.023,
+     "one": 0.0293,
+     "basePlan": 0.0355,
+     "shortfall": 0.063
+    },
+    {
+     "assumption": "Tree species",
+     "value": "willow-oak",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree species",
+     "value": "red-maple",
+     "before": 0.391,
+     "best": 0.0881,
+     "both": 0.0648,
+     "one": 0.0699,
+     "basePlan": 0.0854,
+     "shortfall": 0.0305
+    },
+    {
+     "assumption": "Tree species",
+     "value": "lacebark-elm",
+     "before": 0.391,
+     "best": 0.1099,
+     "both": 0.0732,
+     "one": 0.0839,
+     "basePlan": 0.1004,
+     "shortfall": 0.087
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "3 trees",
+     "before": 0.391,
+     "best": 0.0415,
+     "both": 0.0302,
+     "one": 0.0335
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "6 trees",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "9 trees",
+     "before": 0.391,
+     "best": 0.1069,
+     "both": 0.0872,
+     "one": 0.0962
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.3",
+     "before": 0.3999,
+     "best": 0.1033,
+     "both": 0.0612,
+     "one": 0.0852,
+     "basePlan": 0.0949,
+     "shortfall": 0.0816
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.5",
+     "before": 0.391,
+     "best": 0.0753,
+     "both": 0.0573,
+     "one": 0.0615,
+     "basePlan": 0.0753,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.7",
+     "before": 0.382,
+     "best": 0.0857,
+     "both": 0.0535,
+     "one": 0.0744,
+     "basePlan": 0.0557,
+     "shortfall": 0.3505
+    }
+   ],
+   "knownHeightShareOfShade": 1
+  },
+  {
+   "id": "phoenix-adams",
+   "city": "Phoenix, Arizona",
+   "street": "East Adams Street",
+   "bearing": 90,
+   "sides": [
+    "north",
+    "south"
+   ],
+   "sunMinutes": [
+    8,
+    498
+   ],
    "before": 0.4684,
+   "best": 0.3139,
+   "both": 0.165,
+   "one": 0.3139,
+   "search": 0.3122,
+   "substituted": "even on the better side",
+   "ties": [
+    "even on the better side"
+   ],
    "chosen": [
     101,
     105,
@@ -35,23 +762,221 @@
     114,
     117
    ],
-   "best": 0.3139,
-   "both": 0.165,
-   "one": 0.3139,
+   "labels": [
+    "S1",
+    "S5",
+    "S8",
+    "S11",
+    "S14",
+    "S17"
+   ],
    "bothCount": 6,
    "oneCount": 6,
    "candidates": 33,
    "sampleCells": 96,
-   "footprints": 59,
-   "tagged": 16,
-   "fromLevels": 24,
-   "defaulted": 19,
+   "footprints": 93,
+   "tagged": 34,
+   "fromLevels": 34,
+   "defaulted": 25,
+   "canopies": 10,
+   "mappedSidewalkShare": [
+    1,
+    1
+   ],
+   "dataDate": "2026-12-22T17:55:14.679Z",
    "searchCheck": {
     "candidates": 11,
     "trees": 3,
     "search": 0.1733,
     "exact": 0.1733
-   }
+   },
+   "sensitivity": [
+    {
+     "assumption": "Height of untagged buildings",
+     "value": "6 m",
+     "before": 0.4684,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139,
+     "basePlan": 0.3139,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of untagged buildings",
+     "value": "9 m",
+     "before": 0.4684,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139,
+     "basePlan": 0.3139,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of untagged buildings",
+     "value": "15 m",
+     "before": 0.4456,
+     "best": 0.3006,
+     "both": 0.1606,
+     "one": 0.3006,
+     "basePlan": 0.3006,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "3 m",
+     "before": 0.4684,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139,
+     "basePlan": 0.3139,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "3.5 m",
+     "before": 0.4684,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139,
+     "basePlan": 0.3139,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of one floor",
+     "value": "4 m",
+     "before": 0.4667,
+     "best": 0.3122,
+     "both": 0.1639,
+     "one": 0.3122,
+     "basePlan": 0.3122,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "4 m",
+     "before": 0.4684,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139,
+     "basePlan": 0.3139,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "6 m",
+     "before": 0.4744,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139,
+     "basePlan": 0.3139,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Height of open canopies",
+     "value": "9 m",
+     "before": 0.7021,
+     "best": 0.3139,
+     "both": 0.2483,
+     "one": 0.3139,
+     "basePlan": 0.3139,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree species",
+     "value": "crapemyrtle",
+     "before": 0.4684,
+     "best": 0.1517,
+     "both": 0.0756,
+     "one": 0.1489,
+     "basePlan": 0.1489,
+     "shortfall": 0.0183
+    },
+    {
+     "assumption": "Tree species",
+     "value": "willow-oak",
+     "before": 0.4684,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139,
+     "basePlan": 0.3139,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree species",
+     "value": "red-maple",
+     "before": 0.4684,
+     "best": 0.3422,
+     "both": 0.1894,
+     "one": 0.3422,
+     "basePlan": 0.3422,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree species",
+     "value": "lacebark-elm",
+     "before": 0.4684,
+     "best": 0.3883,
+     "both": 0.2239,
+     "one": 0.3883,
+     "basePlan": 0.3883,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "3 trees",
+     "before": 0.4684,
+     "best": 0.1806,
+     "both": 0.0611,
+     "one": 0.165
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "6 trees",
+     "before": 0.4684,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139
+    },
+    {
+     "assumption": "Tree budget",
+     "value": "9 trees",
+     "before": 0.4684,
+     "best": 0.3706,
+     "both": 0.2172,
+     "one": 0.3706
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.3",
+     "before": 0.6499,
+     "best": 0.4394,
+     "both": 0.231,
+     "one": 0.4394,
+     "basePlan": 0.4394,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.5",
+     "before": 0.4684,
+     "best": 0.3139,
+     "both": 0.165,
+     "one": 0.3139,
+     "basePlan": 0.3139,
+     "shortfall": 0
+    },
+    {
+     "assumption": "Walkers on the first side",
+     "value": "0.7",
+     "before": 0.2868,
+     "best": 0.1883,
+     "both": 0.099,
+     "one": 0.1883,
+     "basePlan": 0.1883,
+     "shortfall": 0
+    }
+   ],
+   "knownHeightShareOfShade": 0.22
   }
  ],
  "random200": {

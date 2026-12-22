@@ -1,8 +1,8 @@
 // Compares placement rules over many made-up streets. Writes eval/results.json. Takes under a minute.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { build, value, optimize, exact, evenBoth, evenOneSide, pits } from '../docs/engine.js';
 import { species } from '../docs/species.js';
-import { buildBlock, comparePlans, spacingFor } from '../docs/block-model.js';
+import { buildBlock, comparePlans, spacingFor, streetFrame } from '../docs/block-model.js';
 let state = 20261222; const rng = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 2 ** 32; };
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length, r4 = x => +x.toFixed(4), med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
 const size = s => ({ crown: s.crown, treeHeight: s.treeHeight, spacing: Math.max(8, Math.ceil(s.crown * 0.8 / 4) * 4) });
@@ -44,35 +44,65 @@ const sensitivity = [
 const young = { crown: oak.crown / 2, treeHeight: oak.treeHeight / 2 }, grown = optimize(build(base)), small = build({ ...base, ...young }), bestSmall = optimize(small);
 const youth = { matureLayoutWhenSmall: r4(value(small, small.candidates.filter(c => grown.some(g => g.id === c.id)))), bestWhenSmall: r4(value(small, bestSmall)), smallLayoutWhenMature: 0, bestWhenMature: r4(value(build(base), grown)) };
 { const m = build(base); youth.smallLayoutWhenMature = r4(value(m, m.candidates.filter(c => bestSmall.some(g => g.id === c.id)))); }
+// Real blocks. Heights that are not mapped are assumptions, so each is varied and the plan re-scored.
 const blockDir = new URL('../docs/blocks/', import.meta.url);
-const realBlocks = readdirSync(blockDir).filter(name => name.endsWith('.json')).sort().map(name => {
-  const block = JSON.parse(readFileSync(new URL(name, blockDir)));
-  const model = buildBlock(block, { ...oak, spacing: spacingFor(species[1]) });
-  const result = comparePlans(model);
-  const { candidates, cells } = model;
-  const tagged = block.buildings.filter(building => building.heightSource === 'height').length;
-  const fromLevels = block.buildings.filter(building => building.heightSource === 'levels').length;
-  const small = { ...model, candidates: candidates.filter((_, index) => index % 3 === 0),
-    options: { ...model.options, trees: 3 } };
-  const searchCheck = { candidates: small.candidates.length, trees: small.options.trees,
-    search: r4(comparePlans(small).best), exact: r4(value(small, exact(small))) };
-  // Canopy heights are not mapped, so report what the search gets under other assumptions.
-  const canopySensitivity = [block.roofHeight, 6, block.defaultHeight].map(roofHeight => {
-    const raised = buildBlock({ ...block, buildings: block.buildings.map(b => b.roof && b.heightSource === 'default'
-      ? { ...b, height: roofHeight, base: roofHeight - (b.height - b.base) } : b) }, { ...oak, spacing: spacingFor(species[1]) });
-    const plans = comparePlans(raised);
-    return { roofHeight, before: r4(raised.before), best: r4(plans.best), both: r4(plans.both), one: r4(plans.one) };
+const trial = (block, settings, keep) => {
+  const chosenSpecies = species.find(s => s.id === (settings.species ?? 'willow-oak'));
+  const model = buildBlock(block, { crown: chosenSpecies.crown, treeHeight: chosenSpecies.treeHeight,
+    spacing: spacingFor(chosenSpecies), trees: settings.trees ?? 6, footA: settings.footA ?? 0.5 });
+  const plans = comparePlans(model);
+  const kept = keep && value(model, model.candidates.filter(c => keep.includes(c.id)));
+  return { model, plans, row: { before: r4(model.before), best: r4(plans.best), both: r4(plans.both), one: r4(plans.one),
+    ...(keep && { basePlan: r4(kept), shortfall: r4(plans.best ? Math.max(0, 1 - kept / plans.best) : 0) }) } };
+};
+const assume = (block, { other = block.defaultHeight, floor = block.levelHeight, roof = block.roofHeight }) => ({ ...block,
+  buildings: block.buildings.map(b => {
+    if (b.heightSource === 'height') return b;
+    const height = b.heightSource === 'levels' ? b.height * floor / block.levelHeight : b.roof ? roof : other;
+    const base = b.roof ? height - (b.height - b.base) : Math.min(b.base, height - 0.1);
+    return { ...b, height, base };
+  }) });
+const realBlocks = JSON.parse(readFileSync(new URL('index.json', blockDir))).map(({ id }) => {
+  const block = JSON.parse(readFileSync(new URL(`${id}.json`, blockDir)));
+  const { model, plans, row } = trial(block, {});
+  const count = test => block.buildings.filter(test).length;
+  const tagged = count(b => b.heightSource === 'height'), fromLevels = count(b => b.heightSource === 'levels');
+  const sunMinutes = [0, 1].map(side => {
+    const list = [...model.minutes].filter((_, i) => model.cells[i].side === side);
+    return Math.round(mean(list));
   });
-  const canopies = block.buildings.filter(b => b.roof).length;
-  return { id: block.id, canopies, canopySensitivity, before: r4(model.before), ...result, best: r4(result.best), both: r4(result.both),
-    one: r4(result.one), candidates: candidates.length, sampleCells: cells.length,
+  const small = { ...model, candidates: model.candidates.filter((_, index) => index % 3 === 0), options: { ...model.options, trees: 3 } };
+  const searchCheck = { candidates: small.candidates.length, trees: 3,
+    search: r4(value(small, optimize(small))), exact: r4(value(small, exact(small))) };
+  const ties = [['even on the better side', plans.one], ['even on both sides', plans.both]]
+    .filter(([, v]) => Math.abs(v - plans.best) < 0.0005).map(([name]) => name);
+  const vary = (assumption, unit, values, change) => values.map(v => ({ assumption, value: `${v}${unit}`, ...change(v) }));
+  const run = (changed, settings = {}) => trial(changed, settings, plans.chosen).row;
+  const fresh = settings => trial(block, settings).row;   // a different budget has no comparable base plan
+  const sensitivity = [
+    ...vary('Height of untagged buildings', ' m', [6, 9, 15], other => run(assume(block, { other }))),
+    ...vary('Height of one floor', ' m', [3, 3.5, 4], floor => run(assume(block, { floor }))),
+    ...vary('Height of open canopies', ' m', [4, 6, 9], roof => run(assume(block, { roof }))),
+    ...vary('Tree species', '', species.map(s => s.id), id => run(block, { species: id })),
+    ...vary('Tree budget', ' trees', [3, 6, 9], trees => fresh({ trees })),
+    ...vary('Walkers on the first side', '', [0.3, 0.5, 0.7], footA => run(block, { footA })),
+  ];
+  return { id, city: block.city, street: block.street, bearing: Math.round((Math.atan2(streetFrame(block).dx, -streetFrame(block).dy) * 180 / Math.PI + 360) % 180),
+    sides: streetFrame(block).sides, sunMinutes, ...row, search: r4(plans.search), substituted: plans.substituted, ties,
+    chosen: plans.chosen, labels: plans.chosen.map(n => model.candidates.find(c => c.id === n).label),
+    bothCount: plans.bothCount, oneCount: plans.oneCount, candidates: model.candidates.length, sampleCells: model.cells.length,
     footprints: block.buildings.length, tagged, fromLevels, defaulted: block.buildings.length - tagged - fromLevels,
-    searchCheck };
+    canopies: count(b => b.roof), mappedSidewalkShare: block.mappedSidewalkShare, dataDate: block.dataDate,
+    searchCheck, sensitivity };
 });
+const survey = JSON.parse(readFileSync(new URL('./block-survey.json', import.meta.url)));
+for (const b of realBlocks) b.knownHeightShareOfShade = survey.find(x => x.id === b.id).knownHeightShareOfShade;
 const results = { realBlocks, random200, searchCheck: { cases, same, worstShortfall: r4(worst) }, bearings, sensitivity, youth };
 writeFileSync(new URL('./results.json', import.meta.url), JSON.stringify(results, null, 1) + '\n');
 writeFileSync(new URL('../docs/results.js', import.meta.url), 'export default ' + JSON.stringify(results) + ';\n');
 console.log(JSON.stringify({ random200, searchCheck: results.searchCheck, youth }, null, 1)); console.table(bearings); console.table(sensitivity);
 
-console.table(realBlocks.map(({ chosen, searchCheck, canopySensitivity, ...rest }) => rest));
-for (const b of realBlocks) console.table(b.canopySensitivity);
+console.table(realBlocks.map(({ id, before, best, search, substituted, both, one, ties, sunMinutes }) =>
+  ({ id, before, best, search, substituted, both, one, ties: ties.join(', '), sun: sunMinutes.join('/') })));
+for (const b of realBlocks) console.log(b.id, b.searchCheck.search, b.searchCheck.exact, 'largest shortfall of the base plan:',
+  Math.max(...b.sensitivity.map(r => r.shortfall ?? 0)));

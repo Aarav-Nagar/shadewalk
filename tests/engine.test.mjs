@@ -52,8 +52,8 @@ test('mirroring the street gives the same answer', () => {
 test('bad tree sizes are refused', () => assert.throws(() => build({ crown: 12, treeHeight: 8 })));
 import { readFileSync } from 'node:fs';
 import * as Three from '../docs/vendor/three.module.min.js';
-import { buildingGeometry, crownMesh, treeGroup, frame } from '../docs/scene.js';
-import { buildBlock, comparePlans, exposure, sampleBlock, spacingFor } from '../docs/block-model.js';
+import { buildingGeometry, crownMesh, treeGroup, frame, viewOf } from '../docs/scene.js';
+import { buildBlock, comparePlans, compassName, difference, exposure, sampleBlock, spacingFor, streetFrame } from '../docs/block-model.js';
 import { polygonShade, fits, insideOutline } from '../docs/engine.js';
 import { species } from '../docs/species.js';
 
@@ -130,7 +130,8 @@ test('each drawn tree stays close to its scored sphere, and only that sphere cas
       }
     });
     assert.ok(far <= 1.001, `${kind.id} leaves reach ${far} radii`);
-    assert.ok(reach.every(n => n >= 0.8), `${kind.id} leaves fill the sphere: ${reach}`);
+    // reach is [+x, +up, +z, -x, -up, -z]. The underside is left open so the trunk shows: at least 0.6 there.
+    assert.ok(reach.every((n, i) => n >= (i === 4 ? 0.6 : 0.8)), `${kind.id} leaves fill the sphere: ${reach}`);
     const casters = [];
     group.traverse(part => { if (part.castShadow) casters.push(part); });
     assert.equal(casters.length, 1);
@@ -154,9 +155,53 @@ test('open canopies stand clear of walkers and no tree spot lies under one', () 
 });
 
 test('the camera frames the block inside the uncovered part of the screen', () => {
-  const view = frame(1440, 900, { left: 20, right: 385, top: 170, bottom: 140 }, Math.PI - 0.36, 1.02, 1);
+  const area = { left: 20, right: 385, top: 150, bottom: 140 };
+  const street = viewOf(phoenix);
+  const view = frame(1440, 900, area, street, street.angle, 0.95, 1);
   const unit = (view.right - view.left) / 1440;
   near((view.top - view.bottom) / 900, unit, 1e-12);
   near(-view.left / unit, 20 + (1440 - 405) / 2, 1e-9);    // the block centre lands mid free area
-  near(view.top / unit, 170 + (900 - 310) / 2, 1e-9);
+  near(view.top / unit, 150 + (900 - 290) / 2, 1e-9);
+});
+
+const index = JSON.parse(readFileSync(new URL('../docs/blocks/index.json', import.meta.url)));
+for (const { id } of index) {
+  const block = JSON.parse(readFileSync(new URL(`../docs/blocks/${id}.json`, import.meta.url)));
+  test(`${id}: pits sit by the kerb, rays match the meshes, and plans obey the rules`, () => {
+    const street = streetFrame(block), layout = sampleBlock(block);
+    assert.notEqual(street.sides[0], street.sides[1]);
+    for (const spot of layout.candidates) {
+      const fromCentre = Math.abs(spot.x * -street.dy + spot.y * street.dx);
+      near(fromCentre, block.roadWidth / 2 + 0.75, 0.45);
+    }
+    const material = new Three.MeshBasicMaterial({ side: Three.DoubleSide });
+    // Only buildings within reach of the sidewalks at this hour are meshed, to keep the check quick.
+    const caster = new Three.Raycaster();
+    const meshes = block.buildings.map(b => new Three.Mesh(buildingGeometry(b), material));
+    for (const mesh of meshes) mesh.updateMatrixWorld();
+    for (const hour of [9.25, 12.25, 17.25]) {
+      const u = ray(90, sun(block.latitude, block.day, hour)), direction = new Three.Vector3(u[0], u[2], u[1]);
+      layout.cells.filter((_, i) => i % 3 === 0).forEach(p => {
+        caster.set(new Three.Vector3(p.x, EYE, p.y), direction);
+        assert.equal(block.buildings.some(b => polygonShade(p.x, p.y, u, b)),
+          caster.intersectObjects(meshes, false).length > 0, `${hour} (${p.x}, ${p.y})`);
+      });
+    }
+    const model = buildBlock(block, { crown: oak.crown, treeHeight: oak.treeHeight, spacing: spacingFor(oak) });
+    const plans = comparePlans(model);
+    const chosen = plans.chosen.map(n => model.candidates.find(c => c.id === n));
+    assert.ok(chosen.every((c, i) => fits(c, chosen.slice(0, i), model.options.spacing)));
+    assert.ok(plans.best + 1e-9 >= Math.max(plans.both, plans.one, plans.search));
+    assert.equal(plans.substituted !== null, plans.search + 1e-12 < Math.max(plans.both, plans.one));
+    assert.equal(difference(model, chosen, chosen), null);
+    const extra = difference(model, [], chosen);
+    assert.ok(extra.sunMinutes > 0 && extra.hour >= 9 && extra.hour <= 18);
+  });
+}
+
+test('sides are named by compass direction', () => {
+  assert.equal(compassName(0, -1), 'north');
+  assert.equal(compassName(1, 1), 'southeast');
+  assert.equal(compassName(-1, 0), 'west');
+  assert.deepEqual(streetFrame(phoenix).sides, ['north', 'south']);
 });

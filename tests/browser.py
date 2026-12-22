@@ -1,5 +1,6 @@
 """Run with Playwright installed: python tests/browser.py <screenshot folder>."""
 import base64
+import json
 import os
 import pathlib
 import subprocess
@@ -9,6 +10,8 @@ import urllib.request
 from playwright.sync_api import expect, sync_playwright
 
 root = pathlib.Path(__file__).resolve().parents[1]
+BLOCKS = [b['id'] for b in json.loads((root / 'docs/blocks/index.json').read_text())]
+results = {b['id']: b for b in json.loads((root / 'eval/results.json').read_text())['realBlocks']}
 out = pathlib.Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 url = 'http://127.0.0.1:4191/'
@@ -40,29 +43,38 @@ def small_text(page):
 
 
 SHADOW_CHECK = """async ([shot, hour]) => {
-  const { sampleBlock } = await import('./block-model.js');
-  const { sun, ray, polygonShade, treeShade, EYE } = await import('./engine.js');
+  const { sampleBlock, streetFrame } = await import('./block-model.js');
+  const { sun, ray, polygonShade, treeShade, insideOutline, EYE } = await import('./engine.js');
   const { species } = await import('./species.js');
-  const block = await (await fetch('./blocks/phoenix-adams.json')).json();
-  const { candidates, cells } = sampleBlock(block);
-  const trees = candidates.filter(c => c.id === 104 || c.id === 111), oak = species[1];
+  const id = new URLSearchParams(location.search).get('block');
+  const block = await (await fetch(`./blocks/${id}.json`)).json();
+  const { candidates, cells } = sampleBlock(block), { dx, dy } = streetFrame(block);
+  const planted = new URLSearchParams(location.search).get('plant').split(',').map(Number);
+  const trees = candidates.filter(c => planted.includes(c.id)), oak = species[1];
   const u = ray(90, sun(block.latitude, block.day, hour));
+  const host = document.querySelector('#viewport'), box = host.getBoundingClientRect();
+  const eye = JSON.parse(host.dataset.camera), { cut } = (await import('./scene.js')).viewOf(block);
   const shaded = (x, y) => block.buildings.some(b => polygonShade(x, y, u, b)) ||
     trees.some(t => treeShade(x, y, t, u, oak.crown, oak.treeHeight));
   const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + shot)).blob());
   const canvas = new OffscreenCanvas(image.width, image.height), ctx = canvas.getContext('2d');
   ctx.drawImage(image, 0, 0);
-  const host = document.querySelector('#viewport'), box = host.getBoundingClientRect();
   const result = { sun: 0, shade: 0, wrong: [] };
-  for (const cell of cells.filter(c => c.side === 1)) {
-    for (const off of [0, 1.4]) {                      // the path centre and its building side
-      const x = cell.x, y = cell.y + off, expected = shaded(x, y);
-      if ([[1, 0], [-1, 0], [0, 0.6], [0, -0.6]].some(([dx, dy]) => shaded(x + dx, y + dy) !== expected)) continue;
+  for (const cell of cells) {
+    for (const off of [cell.side ? 0.7 : -0.7, cell.side ? 1.6 : -1.6]) {   // towards the building side
+      const x = cell.x - dy * off, y = cell.y + dx * off, expected = shaded(x, y);
+      if ([[1.2, 0], [-1.2, 0], [0, 0.8], [0, -0.8]].some(([a, b]) => shaded(x + a, y + b) !== expected)) continue;
+      if (trees.some(t => treeShade(x, y, t, eye, oak.crown, oak.treeHeight) || Math.hypot(x - t.x, y - t.y) < 3)) continue;   // behind a drawn tree
+      // Skip samples a standing building or canopy covers, from above or from the camera.
+      if (block.buildings.some(b => insideOutline(x, y, b.outline) || (!cut.has(b.id) && polygonShade(x, y, eye, b)))) continue;
       const [sx, sy] = host.screenAt(x, y, EYE), px = Math.round(sx + box.left), py = Math.round(sy + box.top);
       if (document.elementFromPoint(px, py)?.tagName !== 'CANVAS') continue;
-      const [r, g, b] = ctx.getImageData(px, py, 1, 1).data;
+      // Vote over a few pixels, so a thin painted roof edge crossing the sample does not decide it.
+      const around = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].map(([a, b]) => ctx.getImageData(px + a, py + b, 1, 1).data);
+      const [r, g, b] = around[0];
       if (g > r && g > b) continue;                     // leaves in front of the path
-      const drawn = b > r + 20 ? true : r > b + 20 ? false : null;
+      const votes = around.reduce((n, [r, , b]) => n + (b > r + 20 ? 1 : r > b + 20 ? -1 : 0), 0);
+      const drawn = votes > 1 ? true : votes < -1 ? false : null;
       if (drawn === expected) result[expected ? 'shade' : 'sun']++;
       else result.wrong.push({ x, y, expected, rgb: [r, g, b] });
     }
@@ -75,7 +87,7 @@ try:
     assert server.stdout.readline().strip() == 'http://127.0.0.1:4191'
     assert urllib.request.urlopen(url).status == 200
     with sync_playwright() as p:
-        exe = pathlib.Path(os.environ['LOCALAPPDATA']) / 'ms-playwright/chromium-1255/chrome-win64/chrome.exe'
+        exe = pathlib.Path(os.environ.get('LOCALAPPDATA', '')) / 'ms-playwright/chromium-1255/chrome-win64/chrome.exe'
         launcher = dict(executable_path=str(exe)) if exe.exists() else {}
         browser = p.chromium.launch(**launcher, args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         errors = []
@@ -91,7 +103,7 @@ try:
 
         for width, height in [(1440, 900), (820, 1100), (390, 844)]:
             context, page = open_page(width, height, reduced_motion='reduce')
-            page.goto(url)
+            page.goto(url + '?block=phoenix-adams')
             expect(page.locator('#viewport')).to_have_attribute('data-view', '3d')
             ready(page)
             count = page.locator('#count')
@@ -115,7 +127,7 @@ try:
                 page.locator('#undo').click()
             expect(count).to_have_text('2 of 6 trees planted')
 
-            page.goto(url)                        # a fresh page for the revealed screenshot
+            page.goto(url + '?block=phoenix-adams')   # a fresh page for the revealed screenshot
             ready(page)
             before = page.locator('#summary').inner_text()
             page.locator('#reveal').click()
@@ -185,29 +197,110 @@ try:
                 assert b'/Count 1' in pdf
             context.close()
 
-        # Every tree pit can be clicked in the home view.
-        for width, height in [(1440, 900), (820, 1100)]:
-            context, page = open_page(width, height, reduced_motion='reduce')
-            page.goto(url + '?plant=')
+        for block in BLOCKS:
+            report = results[block]
+            # First views and revealed views of every block, and the numbers on screen match the evaluation.
+            for width, height in [(1440, 900), (820, 1100), (390, 844)]:
+                context, page = open_page(width, height, reduced_motion='reduce')
+                page.goto(f'{url}?block={block}')
+                ready(page)
+                fits_width(page)
+                assert not small_text(page), small_text(page)
+                expect(page.locator('#blocks a[aria-current=page]')).to_have_attribute('data-block', block)
+                page.screenshot(path=str(out / f'{block}-{width}x{height}.png'))
+                page.locator('#reveal').click()
+                expect(page.locator('#best-result')).to_have_text(f"{report['best'] * 100:.1f}%")
+                expect(page.locator('#why')).not_to_be_empty()
+                if width == 1440:
+                    assert page.evaluate('(e => e.scrollHeight <= e.clientHeight)(document.querySelector("#plan"))'), block
+                    page.screenshot(path=str(out / f'{block}-{width}x{height}-reveal.png'))
+                context.close()
+
+            # Every tree pit can be clicked in the home view.
+            for width, height in [(1440, 900), (820, 1100)]:
+                context, page = open_page(width, height, reduced_motion='reduce')
+                page.goto(f'{url}?block={block}&plant=')
+                ready(page)
+                page.locator('#block').click()
+                spots = page.locator('#spot option').evaluate_all('list => list.map(o => [Number(o.value), o.textContent])')
+                for spot, label in spots:
+                    page.locator('#viewport canvas').click(position=spot_at(page, spot))
+                    expect(page.locator('#status')).to_have_text(f'{label.split(",")[0]} is blocked.')
+                context.close()
+
+            # The drawn shadows on both sidewalks agree with the scorer, read back from the pixels.
+            context, page = open_page(1440, 900, reduced_motion='reduce')
+            planted = ','.join(map(str, report['chosen'][:2]))
+            for minutes in [600, 825, 990]:
+                page.goto(f'{url}?block={block}&plant={planted}&overlay=off&time={minutes}')
+                ready(page)
+                page.wait_for_timeout(500)
+                shot = base64.b64encode(page.screenshot()).decode()
+                result = page.evaluate(SHADOW_CHECK, [shot, minutes / 60])
+                assert result['wrong'] == [], (block, minutes, result)
+                assert result['sun'] + result['shade'] >= 20, (block, minutes, result)
+                print('shadow pixels', block, minutes, result['sun'], 'sun', result['shade'], 'shade')
+
+            # The printed plan fits one page with nine trees.
+            page.goto(f'{url}?block={block}&trees=9&view=search')
             ready(page)
-            page.locator('#block').click()
-            spots = page.locator('#spot option').evaluate_all('list => list.map(o => [Number(o.value), o.textContent])')
-            for spot, label in spots:
-                page.locator('#viewport canvas').click(position=spot_at(page, spot))
-                expect(page.locator('#status')).to_have_text(f'{label.split(",")[0]} is blocked.')
+            page.evaluate('window.print = () => {}')
+            page.locator('#print').click()
+            page.emulate_media(media='print')
+            assert page.locator('#print-plan table tr').count() == 10, block
+            pdf = page.pdf(format='Letter', prefer_css_page_size=True)
+            assert b'/Count 1' in pdf, block
+            (out / f'{block}-print.pdf').write_bytes(pdf)
             context.close()
 
-        # The drawn shadows on the south sidewalk agree with the scorer, read back from the pixels.
+        # The city links work from the keyboard and keep species, budget and time.
         context, page = open_page(1440, 900, reduced_motion='reduce')
-        for minutes in [600, 825, 990]:
-            page.goto(f'{url}?plant=104,111&overlay=off&time={minutes}')
-            ready(page)
-            page.wait_for_timeout(500)
-            shot = base64.b64encode(page.screenshot()).decode()
-            result = page.evaluate(SHADOW_CHECK, [shot, minutes / 60])
-            assert result['wrong'] == [], result
-            assert result['sun'] >= 3 and result['shade'] >= 3, result
-            print('shadow pixels', minutes, result['sun'], 'sun', result['shade'], 'shade')
+        page.goto(url + '?species=red-maple&trees=4&time=900')
+        ready(page)
+        page.locator(f'#blocks a[data-block={BLOCKS[1]}]').focus()
+        page.keyboard.press('Enter')
+        page.wait_for_url(f'**block={BLOCKS[1]}**')
+        ready(page)
+        expect(page.locator('#species')).to_have_value('red-maple')
+        expect(page.locator('#budget')).to_have_value('4')
+        expect(page.locator('#clock')).to_have_text('15:00')
+        context.close()
+
+        # Phone: it starts close in, two fingers zoom, one finger slides along the street, a tap plants.
+        context, page = open_page(390, 844, reduced_motion='reduce')
+        page.goto(url + '?block=phoenix-adams')
+        ready(page)
+        client = context.new_cdp_session(page)
+
+        def touch(kind, points):
+            client.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [
+                {'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(points)]})
+
+        def gap():
+            a, b = spot_at(page, 108), spot_at(page, 109)
+            return ((a['x'] - b['x']) ** 2 + (a['y'] - b['y']) ** 2) ** 0.5
+
+        assert gap() >= 44, gap()
+        top = page.locator('#viewport').bounding_box()
+        mid = top['y'] + 240
+        before = gap()
+        touch('touchStart', [(150, mid), (250, mid)])
+        for step in range(1, 9):
+            touch('touchMove', [(150 + step * 6, mid), (250 - step * 6, mid)])
+        touch('touchEnd', [])
+        page.wait_for_function('([g]) => { const h = document.querySelector("#viewport"), a = h.screenOf(108), b = h.screenOf(109); return Math.hypot(a[0]-b[0], a[1]-b[1]) < g * 0.8 }', arg=[before])
+        page.locator('#view-reset').tap()
+        start = spot_at(page, 108)['x']
+        touch('touchStart', [(300, mid)])
+        for step in range(1, 11):
+            touch('touchMove', [(300 - step * 20, mid)])
+        touch('touchEnd', [])
+        page.wait_for_function('([x]) => document.querySelector("#viewport").screenOf(108)[0] < x - 80', arg=[start])
+        ids = page.locator('#spot option').evaluate_all('list => list.map(o => Number(o.value)).filter(n => n >= 100)')
+        visible = [i for i in ids if 30 < spot_at(page, i)['x'] < 320 and 140 < spot_at(page, i)['y'] < 300 and min(abs(i - 104), abs(i - 111)) > 1]        # trees need two spots between them
+        assert visible, 'no spot in view after sliding'
+        page.touchscreen.tap(spot_at(page, visible[-1])['x'] + top['x'], spot_at(page, visible[-1])['y'] + top['y'])
+        expect(page.locator('#count')).to_have_text('3 of 6 trees planted')
         context.close()
 
         # Normal motion: the day sweeps once, then stays put.

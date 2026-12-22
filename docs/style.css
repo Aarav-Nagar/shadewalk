@@ -23,18 +23,21 @@ h1,h2,h3{text-wrap:balance}
 .workspace{position:relative}
 .stage{position:relative;height:100vh;height:100svh;min-height:760px;overflow:hidden}
 #viewport{position:absolute;inset:0;isolation:isolate}
-#viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair}
 #viewport canvas:focus-visible{outline-offset:-5px}
-.intro{position:absolute;left:20px;top:20px;max-width:470px;pointer-events:none}
+.intro{position:absolute;left:20px;top:20px;max-width:352px;pointer-events:none}
 .intro>*{pointer-events:auto}
 .intro{z-index:2;background:var(--white);border-radius:12px;padding:16px 20px 14px;box-shadow:0 10px 28px rgb(29 27 82/.2)}
-h1{font-weight:850;font-size:clamp(34px,3.9vw,60px);line-height:1;letter-spacing:-.025em}
-.intro p{margin-top:10px;font-weight:600;line-height:1.35;max-width:430px}
-.intro .sign{display:inline-block;margin-top:14px;background:var(--ink);color:var(--white);border-radius:8px;padding:7px 16px 6px;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px var(--white);}
+h1{font-weight:850;font-size:clamp(32px,2.9vw,44px);line-height:1;letter-spacing:-.025em}
+.intro p{margin-top:8px;font-weight:600;font-size:15px;line-height:1.3}
+#blocks{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+#blocks a{display:flex;align-items:center;min-height:32px;padding:0 6px;border:1px solid var(--line);border-radius:6px;font-size:14px;font-weight:700;text-decoration:none}
+#blocks a[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--white)}
+.intro .sign{display:inline-block;margin-top:10px;background:var(--ink);color:var(--white);border-radius:8px;padding:7px 16px 6px;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px var(--white);}
 .sign strong,.sign span{display:block}
-.sign strong{font-size:24px;font-weight:800;line-height:1.15}
+.sign strong{font-size:19px;font-weight:800;line-height:1.15}
 .sign span{font-size:14px}
-.intro p:last-child{margin-top:8px;font-size:14px}
+.how{display:inline-block;margin-left:12px;font-size:14px;vertical-align:bottom}
 .plan{position:absolute;right:20px;top:20px;width:352px;max-height:calc(max(100svh,760px) - 40px);overflow:auto;background:var(--white);border-radius:12px;padding:16px 18px 18px;box-shadow:0 14px 38px rgb(29 27 82/.22)}
 .plan h2{font-size:22px;font-weight:800;line-height:1.1}
 #summary{margin-top:6px;line-height:1.35}
@@ -46,6 +49,9 @@ h1{font-weight:850;font-size:clamp(34px,3.9vw,60px);line-height:1;letter-spacing
 .walk-key{display:flex;justify-content:space-between;gap:6px;margin-top:4px;font-size:14px;color:var(--soft)}
 .walk-key span::before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;background:var(--key)}
 #sides{margin-top:8px;font-size:14px;line-height:1.35;color:var(--soft)}
+#sides span{display:block}
+#canopy-note{font-size:14px;color:var(--soft)}
+#why{font-size:15px;line-height:1.35;margin:0 0 10px;font-weight:600}
 #count{margin-top:10px;font-weight:700;font-variant-numeric:tabular-nums}
 .settings{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px;margin-top:6px}
 .settings label{display:grid;gap:2px;font-size:14px;font-weight:700}
@@ -96,11 +102,17 @@ h1{font-weight:850;font-size:clamp(34px,3.9vw,60px);line-height:1;letter-spacing
 .method p{line-height:1.55;margin-bottom:12px}
 #print-plan{display:none}
 
+@media(min-width:1100px){
+ /* After the reveal the comparison needs the room that the before-planting lines used. */
+ .plan.revealed>#sides,.plan.revealed>#canopy-note{display:none}
+ .revealed .comparisons{gap:4px}
+ .revealed .comparisons i{height:5px}
+ .revealed #why{margin-bottom:8px}
+}
 @media(max-width:1099px){
  .stage{height:58vh;height:58svh;min-height:480px}
  .intro{left:14px;top:14px;padding:12px 16px}
- .intro p{display:none}
- .intro .sign{display:inline-block}
+ .intro p,.intro .sign,.intro .how{display:none}
  .time{right:18px;left:18px;bottom:32px;max-width:none}
  .map-buttons{right:14px;bottom:auto;top:14px;display:grid;justify-items:center}
  .credit{left:18px}
@@ -112,6 +124,7 @@ h1{font-weight:850;font-size:clamp(34px,3.9vw,60px);line-height:1;letter-spacing
  .plan>#status{grid-column:2;grid-row:6/span 2}
  .plan>.links{grid-column:2;grid-row:8}
  .plan>#count,.plan>#sides{margin-top:8px}
+ .plan>#canopy-note{margin-top:2px}
  .plan>.primary{grid-column:1/-1;margin-top:12px}
  .plan>#comparison{grid-column:1/-1}
  .comparisons{grid-template-columns:1fr 1fr;column-gap:24px}
@@ -121,9 +134,8 @@ h1{font-weight:850;font-size:clamp(34px,3.9vw,60px);line-height:1;letter-spacing
  .stage{height:56vh;height:56svh;min-height:400px}
  .intro{left:8px;top:8px;right:60px;padding:9px 12px}
  h1{font-size:clamp(28px,8.6vw,40px)}
- .intro .sign{margin-top:8px;padding:5px 12px 4px}
- .sign strong{font-size:18px}
- .sign span{display:none}
+ #blocks{margin-top:6px}
+ #blocks a{min-height:44px;padding:0 6px}
  .time{left:8px;right:8px;bottom:50px;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;padding:7px 10px}
  #play{width:44px;height:44px}
  .time-ends{display:none}
@@ -142,7 +154,13 @@ h1{font-weight:850;font-size:clamp(34px,3.9vw,60px);line-height:1;letter-spacing
  :root{background:white;color:black}
  main>:not(#print-plan),.skip{display:none}
  #print-plan{display:block}
- #print-plan h1{font-size:30pt;text-shadow:none;margin-bottom:12pt}
- #print-plan h2{font-size:15pt;margin:14pt 0 4pt}
+ @page{margin:14mm}
+ #print-plan{font-size:10pt;line-height:1.3}
+ #print-plan h1{font-size:22pt;margin-bottom:4pt}
+ #print-plan .headline{font-size:13pt;font-weight:700;margin:8pt 0}
+ #print-plan svg{width:100%;height:auto;max-height:70mm;stroke:none;fill:black;margin:6pt 0}
+ #print-plan table{width:100%;border-collapse:collapse;margin:6pt 0}
+ #print-plan th,#print-plan td{text-align:left;padding:2pt 6pt 2pt 0;border-bottom:0.5pt solid #999}
+ #print-plan h2{font-size:12pt;margin:8pt 0 2pt}
  #print-plan p{margin:4pt 0}
 }
