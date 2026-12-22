@@ -4,6 +4,8 @@ Which planting spots should get a town's few street trees, so that people walkin
 
 ![North Stone Avenue in Tucson with the search plan shown](docs/screenshot.png)
 
+**[Open the page](https://aarav-nagar.github.io/shadewalk/)** or [watch the 2:41 demo](https://youtu.be/0HEN59XpgkQ).
+
 The page draws four real downtown blocks in 3D from OpenStreetMap data. You plant trees or block spots, watch the shadows cross the day, then compare your plan with a search and two simple rules.
 
 ## Decision, objective, constraints
