@@ -1,0 +1,2 @@
+{ "name": "shadewalk", "version": "1.0.0", "private": true, "type": "module", "license": "MIT",
+  "scripts": { "start": "node serve.mjs", "test": "node --test tests/engine.test.mjs", "eval": "node eval/run.mjs" } }

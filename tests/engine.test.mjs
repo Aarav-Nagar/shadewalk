@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sun, ray, wallShade, treeShade, build, value, optimize, exact, evenBoth, evenOneSide, WIDTH, EYE, LENGTH } from '../docs/engine.js';
+const near = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
+test('noon sun height matches 90 - latitude + declination', () => {
+  near(sun(33.75, 172, 12).elevation, 90 - 33.75 + 23.45, 0.05);     // June solstice
+  near(sun(33.75, 355, 12).elevation, 90 - 33.75 - 23.45, 0.05);     // December solstice
+  near(sun(0, 81, 12).elevation, 90, 0.5);                           // equinox at the equator
+});
+test('the sun rises due east and is due south at noon at the equinox', () => {
+  near(sun(40, 81, 6).azimuth, 90, 0.5); near(sun(40, 81, 6).elevation, 0, 0.5); near(sun(40, 81, 12).azimuth, 180, 0.01);
+  assert.ok(sun(40, 81, 15).azimuth > 180);
+});
+test('the ray is a unit vector with +y clockwise from +x', () => {
+  const u = ray(90, { azimuth: 180, elevation: 30 });                // street runs east, sun due south
+  near(Math.hypot(...u), 1, 1e-12); near(u[0], 0, 1e-12); assert.ok(u[1] > 0);
+});
+test('a wall shadow ends at height / tan(elevation)', () => {
+  const u = ray(90, { azimuth: 180, elevation: 45 }), H = 8;         // reach = 8 - 1.1 = 6.9 m from face B
+  assert.equal(wallShade(WIDTH - (H - EYE) + 0.01, u, 0, H), true);
+  assert.equal(wallShade(WIDTH - (H - EYE) - 0.01, u, 0, H), false);
+});
+test('with the sun overhead a tree shades exactly its crown', () => {
+  const t = { x: 50, y: 5 };
+  assert.equal(treeShade(53.9, 5, t, [0, 0, 1], 8, 12), true); assert.equal(treeShade(54.1, 5, t, [0, 0, 1], 8, 12), false);
+});
+test('a low sun moves the shadow by centre height / tan(elevation)', () => {
+  const u = ray(90, { azimuth: 90, elevation: 45 }), t = { x: 50, y: 5 }, shift = 12 - 4 - EYE;   // sun in the east, shadow falls west
+  assert.equal(treeShade(50 - shift, 5, t, u, 8, 12), true); assert.equal(treeShade(50 + shift, 5, t, u, 8, 12), false);
+});
+test('adding a tree never reduces shade, and later trees add no more than earlier ones', () => {
+  const m = build(), [a, b, c] = [m.candidates[3], m.candidates[4], m.candidates[5]], v = x => value(m, x);
+  assert.ok(v([a, b]) >= v([a])); assert.ok(v([a, b, c]) - v([a, b]) <= v([a, c]) - v([a]) + 1e-12);
+});
+test('shade gained never exceeds the sun there was, and the count and spacing rules hold', () => {
+  for (const bearing of [0, 30, 60, 90, 135]) {
+    const m = build({ bearing, trees: 8, blocked: [2, 3, 110] }), s = optimize(m);
+    assert.equal(s.length, 8); assert.ok(value(m, s) <= m.before + 1e-9);
+    assert.ok(!s.some(c => [2, 3, 110].includes(c.id)));
+    for (const p of s) for (const q of s) if (p !== q && p.side === q.side) assert.ok(Math.abs(p.x - q.x) >= 8);
+    assert.ok(value(m, s) >= value(m, evenOneSide(m)) - 1e-9); assert.ok(value(m, s) >= value(m, evenBoth(m)) - 1e-9);
+  }
+});
+test('the search matches a full check of every layout on a small case', () => {
+  const blocked = [...Array(30).keys()].flatMap(i => i % 3 ? [i, 100 + i] : []), m = build({ trees: 3, blocked });
+  near(value(m, optimize(m)), value(m, exact(m)), 1e-9);
+});
+test('mirroring the street gives the same answer', () => {
+  const a = build({ bearing: 90, footA: 0.7, heightA: 6, heightB: 12 }), b = build({ bearing: 270, footA: 0.3, heightA: 12, heightB: 6 });
+  near(a.before, b.before, 1e-9); near(value(a, optimize(a)), value(b, optimize(b)), 0.002);
+});
+test('bad tree sizes are refused', () => assert.throws(() => build({ crown: 12, treeHeight: 8 })));
