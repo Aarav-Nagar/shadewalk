@@ -307,19 +307,23 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     const [a, c] = b.outline[(i + 1) % b.outline.length];
     return s + x * c - a * y;
   }, 0));
-  const nested = part => block.buildings.some(b => b !== part && view.cut.has(b.id) && size(b) > size(part) &&
+  const nested = part => [...block.buildings.filter(b => view.cut.has(b.id)), ...whole].some(b => b.id !== part.id && size(b) > size(part) &&
     insideOutline(...part.outline.reduce(([x, y], [a, c]) => [x + a / part.outline.length, y + c / part.outline.length], [0, 0]), b.outline));
+  // Near side: a building drawn from its parts gets one footprint, its own outline.
+  const whole = (block.outlines ?? []).filter(b => b.outline.every(([x, y]) => (x * -view.dy + y * view.dx) * view.sign > 4));
+  const footprint = (outline, lift) => {
+    const low = buildingGeometry({ outline, height: stub + lift, base: 0 });
+    scene.add(new T.Mesh(low, plot));
+    scene.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(outline.map(([x, y]) => point(x, y, stub + 0.2))), plotEdge));
+  };
+  whole.forEach((b, i) => footprint(b.outline, 0.17 + (i % 20) * 0.003));
   for (const building of block.buildings) {
     const geometry = buildingGeometry(building);
     if (view.cut.has(building.id)) {                     // a low footprint; the full height still casts
       const caster = new T.Mesh(geometry, unseen);
       caster.castShadow = true;
-      const low = buildingGeometry({ ...building, base: 0, height: stub + (flats++ % 40) * 0.004 });
-      scene.add(caster, new T.Mesh(low, plot));
-      if (!nested(building)) {                           // one crisp edge per footprint, none for parts inside it
-        const top = building.outline.map(([x, y]) => point(x, y, stub + 0.2));
-        scene.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(top), plotEdge));
-      }
+      scene.add(caster);
+      if (!nested(building)) footprint(building.outline, (flats++ % 40) * 0.004);   // none for parts inside another
       continue;
     }
     const mass = new T.Mesh(geometry, building.roof ? canopy : [roof, wall]);

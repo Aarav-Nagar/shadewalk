@@ -57,7 +57,7 @@ function rings(pieces) {
   return closed;
 }
 
-function buildingsFrom(elements, local) {
+function buildingsFrom(elements, local, outlines) {
   const ways = new Map(elements.filter(e => e.type === 'way').map(w => [w.id, w]));
   const isBuilding = t => t && ((t.building && t.building !== 'no') || (t['building:part'] && t['building:part'] !== 'no'));
   const raw = [];
@@ -71,11 +71,14 @@ function buildingsFrom(elements, local) {
   const part = b => Boolean(b.tags['building:part']) && !b.tags.building;
   const parts = raw.filter(part);
   // A whole-building outline gives way to its parts when they cover it, so a podium does not become a tower.
-  const kept = raw.filter(b => part(b) || parts.filter(p => {
+  const covered = b => !part(b) && !(parts.filter(p => {
     const centre = p.outline.reduce(([x, y], [a, c]) => [x + a / p.outline.length, y + c / p.outline.length], [0, 0]);
     return inside(centre, b.outline);
   }).reduce((sum, p) => sum + area(p.outline), 0) < 0.8 * area(b.outline));
-  return kept.flatMap(({ id, tags: t, outline }) => {
+  // Outlines replaced by their parts are kept for drawing only; they cast and score nothing.
+  outlines.push(...raw.filter(covered).map(b => ({ id: b.id, outline: b.outline }))
+    .filter(b => b.outline.some(([x, y]) => Math.hypot(x, y) < 190)));
+  return raw.filter(b => !covered(b)).flatMap(({ id, tags: t, outline }) => {
     const roof = t.building === 'roof' || t['building:part'] === 'roof';
     const tagged = metres(t.height), levels = Number(t['building:levels']);
     const height = tagged || (levels > 0 ? levels * LEVEL_HEIGHT : roof ? ROOF_HEIGHT : DEFAULT_HEIGHT);
@@ -109,6 +112,7 @@ export function toBlock(spec, data) {
     return [+((lon - origin[1]) * metresPerDegree * Math.cos(origin[0] * Math.PI / 180)).toFixed(2),
       +((origin[0] - lat) * metresPerDegree).toFixed(2)];
   };
+  const outlines = [];
   const widthOf = way => metres(way.tags.width) || roadWidths[way.tags.highway];
   const roads = ways.flatMap(way => {
     const width = widthOf(way);
@@ -121,6 +125,7 @@ export function toBlock(spec, data) {
     return segments.length ? [{ id: way.id, ...(way.tags.name && { name: way.tags.name }), segments, width }] : [];
   });
   const roadWidth = Math.max(...ways.filter(w => named(spec.street, w)).map(widthOf).filter(Boolean));
+  const roadWidthSource = ways.some(w => named(spec.street, w) && metres(w.tags.width)) ? 'tagged' : 'class default';
   const pitLine = roadWidth / 2 + 0.75;
   let sidewalks, pitOffsets = spec.pitOffsets, mappedShare = [1, 1];
   if (spec.sidewalkIds) {
@@ -157,8 +162,12 @@ export function toBlock(spec, data) {
     });
     mappedShare = found.map(pieces => {
       let covered = 0;
-      for (let t = inset + 0.5; t < length - inset; t++) covered += pieces.some(p => t >= p.from && t <= p.to);
-      return +(covered / Math.floor(length - 2 * inset)).toFixed(2);
+      let total = 0;
+      for (let t = inset + 0.5; t < length - inset; t++) {
+        covered += pieces.some(p => t >= p.from && t <= p.to);
+        total++;
+      }
+      return +(covered / total).toFixed(2);
     });
     sidewalks = [0, 1].map(side => ({ side, points: [inset, length - inset].map(t => [
       +(a[0] + dx * t + normal[0] * lateral[side] * (side ? -1 : 1)).toFixed(2),
@@ -174,7 +183,7 @@ export function toBlock(spec, data) {
     id: spec.id, city: spec.city, street: spec.street, limits: `${spec.from} to ${spec.to}`,
     startStreet, latitude: origin[0], longitude: origin[1], day: 196, landmark: spec.landmark,
     source: 'https://api.openstreetmap.org/api/0.6/map.json', dataDate: data.fetched,
-    defaultHeight: DEFAULT_HEIGHT, levelHeight: LEVEL_HEIGHT, roofHeight: ROOF_HEIGHT, roadWidth, pitOffsets,
-    mappedSidewalkShare: mappedShare, buildings: buildingsFrom(data.elements, local), roads, sidewalks,
+    defaultHeight: DEFAULT_HEIGHT, levelHeight: LEVEL_HEIGHT, roofHeight: ROOF_HEIGHT, roadWidth, roadWidthSource, pitOffsets,
+    mappedSidewalkShare: mappedShare, buildings: buildingsFrom(data.elements, local, outlines), outlines, roads, sidewalks,
   };
 }

@@ -1,5 +1,12 @@
 [
  {
+  "passes": false,
+  "fails": [
+   "a sidewalk gets less than 90 minutes of sun",
+   "less than 80% of shade involves a mapped height"
+  ],
+  "roadWidth": 10,
+  "roadWidthSource": "class default",
   "id": "phoenix-adams",
   "city": "Phoenix, Arizona",
   "street": "East Adams Street",
@@ -28,9 +35,16 @@
   "id": "tucson-congress",
   "city": "Tucson, Arizona",
   "street": "East Congress Street",
-  "rejected": "tucson-congress: no mapped sidewalk on side 1"
+  "passes": false,
+  "fails": [
+   "tucson-congress: no mapped sidewalk on side 1"
+  ]
  },
  {
+  "passes": true,
+  "fails": [],
+  "roadWidth": 10,
+  "roadWidthSource": "class default",
   "id": "tucson-stone",
   "city": "Tucson, Arizona",
   "street": "North Stone Avenue",
@@ -56,6 +70,10 @@
   "knownHeightShareOfShade": 0.9
  },
  {
+  "passes": true,
+  "fails": [],
+  "roadWidth": 15,
+  "roadWidthSource": "class default",
   "id": "austin-congress",
   "city": "Austin, Texas",
   "street": "Congress Avenue",
@@ -81,6 +99,12 @@
   "knownHeightShareOfShade": 0.94
  },
  {
+  "passes": false,
+  "fails": [
+   "less than 80% of shade involves a mapped height"
+  ],
+  "roadWidth": 13,
+  "roadWidthSource": "class default",
   "id": "austin-6th",
   "city": "Austin, Texas",
   "street": "East 6th Street",
@@ -98,14 +122,20 @@
    }
   ],
   "mappedSidewalkShare": [
-   1.01,
-   1.01
+   1,
+   1
   ],
   "footprints": 115,
   "knownHeightShareOfFootprints": 0.42,
   "knownHeightShareOfShade": 0.37
  },
  {
+  "passes": false,
+  "fails": [
+   "less than 80% of shade involves a mapped height"
+  ],
+  "roadWidth": 13,
+  "roadWidthSource": "class default",
   "id": "miami-flagler",
   "city": "Miami, Florida",
   "street": "East Flagler Street",
@@ -134,9 +164,16 @@
   "id": "miami-1st",
   "city": "Miami, Florida",
   "street": "Northeast 1st Street",
-  "rejected": "miami-1st: no mapped sidewalk on side 0"
+  "passes": false,
+  "fails": [
+   "miami-1st: no mapped sidewalk on side 0"
+  ]
  },
  {
+  "passes": true,
+  "fails": [],
+  "roadWidth": 13,
+  "roadWidthSource": "class default",
   "id": "la-broadway",
   "city": "Los Angeles, California",
   "street": "South Broadway",
@@ -162,6 +199,10 @@
   "knownHeightShareOfShade": 1
  },
  {
+  "passes": true,
+  "fails": [],
+  "roadWidth": 15,
+  "roadWidthSource": "class default",
   "id": "la-spring",
   "city": "Los Angeles, California",
   "street": "South Spring Street",
@@ -187,6 +228,10 @@
   "knownHeightShareOfShade": 1
  },
  {
+  "passes": true,
+  "fails": [],
+  "roadWidth": 13,
+  "roadWidthSource": "class default",
   "id": "atlanta-peachtree",
   "city": "Atlanta, Georgia",
   "street": "Peachtree Street Northeast",
@@ -204,8 +249,8 @@
    }
   ],
   "mappedSidewalkShare": [
-   1.01,
-   1.01
+   1,
+   1
   ],
   "footprints": 109,
   "knownHeightShareOfFootprints": 0.74,
@@ -215,6 +260,9 @@
   "id": "atlanta-broad",
   "city": "Atlanta, Georgia",
   "street": "Broad Street Northwest",
-  "rejected": "atlanta-broad: no room for tree pits between kerb and sidewalk (8.174309375493273,5.770730118749533)"
+  "passes": false,
+  "fails": [
+   "atlanta-broad: no room for tree pits between kerb and sidewalk (8.174309375493273,5.770730118749533)"
+  ]
  }
 ]

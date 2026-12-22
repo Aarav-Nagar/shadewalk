@@ -48,7 +48,7 @@ LINES = [
     f"{pct(austin['one'])}, so the simple rule is nearly as good. On Spring Street in Los Angeles the search gets "
     f"{pct(la['best'])} against {pct(la['one'])}. If seven in ten walkers use one side there, the old spots give up "
     f"{pct(crowd['shortfall'])} of what a new search finds.",
-    f"Phoenix is the honest case. Mapped canopies already cover the north sidewalk. The search alone found "
+    f"In Phoenix the search does not win. Mapped canopies already cover the north sidewalk. The search alone found "
     f"{pct(phoenix['search'])}, and simple even spacing found {pct(phoenix['one'])}. The page shows the simple plan and says so.",
     f"We checked the search against every possible layout on a smaller version of each block. Changing the assumed "
     f"building and canopy heights cost the chosen plan at most {pct(heights)}. Limits remain. Crowns are solid spheres, "

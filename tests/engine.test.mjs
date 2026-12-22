@@ -53,7 +53,7 @@ test('bad tree sizes are refused', () => assert.throws(() => build({ crown: 12, 
 import { readFileSync } from 'node:fs';
 import * as Three from '../docs/vendor/three.module.min.js';
 import { buildingGeometry, crownMesh, treeGroup, frame, viewOf } from '../docs/scene.js';
-import { buildBlock, comparePlans, compassName, difference, exposure, sampleBlock, spacingFor, streetFrame } from '../docs/block-model.js';
+import { buildBlock, comparePlans, biggestAddition, compassName, exposure, sampleBlock, spacingFor, streetFrame } from '../docs/block-model.js';
 import { polygonShade, fits, insideOutline } from '../docs/engine.js';
 import { species } from '../docs/species.js';
 
@@ -193,9 +193,9 @@ for (const { id } of index) {
     assert.ok(chosen.every((c, i) => fits(c, chosen.slice(0, i), model.options.spacing)));
     assert.ok(plans.best + 1e-9 >= Math.max(plans.both, plans.one, plans.search));
     assert.equal(plans.substituted !== null, plans.search + 1e-12 < Math.max(plans.both, plans.one));
-    assert.equal(difference(model, chosen, chosen), null);
-    const extra = difference(model, [], chosen);
-    assert.ok(extra.sunMinutes > 0 && extra.hour >= 9 && extra.hour <= 18);
+    assert.equal(biggestAddition(model, chosen, chosen), null);
+    const top = biggestAddition(model, [], chosen);
+    assert.ok(chosen.some(c => c.id === top.id) && top.sunMinutes > 0 && top.hour > 9 && top.hour < 18);
   });
 }
 

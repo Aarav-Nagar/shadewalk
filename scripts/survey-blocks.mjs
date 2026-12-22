@@ -27,15 +27,21 @@ const survey = candidates.map(spec => {
       }
     }
     const [a, b] = block.sidewalks[0].points;
-    return { id: spec.id, city: spec.city, street: spec.street,
+    const knownShare = shaded ? +(known / shaded).toFixed(2) : 1;
+    const fails = [
+      ...(Math.min(...block.mappedSidewalkShare) < 0.7 ? ['sidewalk mapped along less than 70% of a side'] : []),
+      ...(Math.min(...sides.map(s => s.sunMinutes)) < 90 ? ['a sidewalk gets less than 90 minutes of sun'] : []),
+      ...(knownShare < 0.8 ? ['less than 80% of shade involves a mapped height'] : []),
+    ];
+    return { passes: !fails.length, fails, roadWidth: block.roadWidth, roadWidthSource: block.roadWidthSource, id: spec.id, city: spec.city, street: spec.street,
       bearing: Math.round((Math.atan2(b[0] - a[0], a[1] - b[1]) * 180 / Math.PI + 360) % 180),
       lengthMetres: Math.round(model.lengths[0]), spots: model.candidates.length, sides,
       mappedSidewalkShare: block.mappedSidewalkShare, footprints: block.buildings.length,
       knownHeightShareOfFootprints: +(block.buildings.filter(x => x.heightSource !== 'default').length / block.buildings.length).toFixed(2),
-      knownHeightShareOfShade: shaded ? +(known / shaded).toFixed(2) : 1 };
+      knownHeightShareOfShade: knownShare };
   } catch (error) {
-    return { id: spec.id, city: spec.city, street: spec.street, rejected: error.message };
+    return { id: spec.id, city: spec.city, street: spec.street, passes: false, fails: [error.message] };
   }
 });
 writeFileSync(new URL('../eval/block-survey.json', import.meta.url), JSON.stringify(survey, null, 1) + '\n');
-console.table(survey.map(({ sides, mappedSidewalkShare, city, ...s }) => ({ ...s, sun: sides?.map(x => x.sunMinutes).join('/'), spread: sides?.map(x => x.spread).join('/'), mapped: mappedSidewalkShare?.join('/') })));
+console.table(survey.map(({ sides, mappedSidewalkShare, city, fails, ...s }) => ({ ...s, fails: fails.join('; '), sun: sides?.map(x => x.sunMinutes).join('/'), spread: sides?.map(x => x.spread).join('/'), mapped: mappedSidewalkShare?.join('/') })));

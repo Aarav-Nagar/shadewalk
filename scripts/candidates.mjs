@@ -2,7 +2,8 @@
 // A street passes if (1) it is a commercial block, not a school or housing, (2) sidewalks are mapped along
 // at least 70% of both sides, (3) both sidewalks get at least 90 minutes of sun, so there is a choice to
 // make, and (4) at least 80% of its sidewalk shade comes from buildings with a tagged height or floor count.
-// From those that passed we took three cities with different street directions, before any search was run.
+// The thresholds were written down after seeing the survey table (Miami misses the last one by a point),
+// but before any search was run. From those that passed we took three cities with different directions.
 export const chosen = ['tucson-stone', 'austin-congress', 'la-spring', 'phoenix-adams'];
 export const candidates = [
   { id: 'phoenix-adams', city: 'Phoenix, Arizona', street: 'East Adams Street', from: 'Central Avenue', to: '1st Street',

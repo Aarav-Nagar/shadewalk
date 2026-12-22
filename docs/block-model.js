@@ -93,22 +93,6 @@ export function exposure(model, chosen) {
   return minutes;
 }
 
-// Where one set of spots shades that another does not: how sunny that path is, and when.
-export function difference(model, mine, theirs) {
-  const covered = new Set(mine.flatMap(c => [...c.covers]));
-  const extra = [...new Set(theirs.flatMap(c => [...c.covers]))].filter(hit => !covered.has(hit));
-  if (!extra.length) return null;
-  let weight = 0, sun = 0, hour = 0;
-  for (const hit of extra) {
-    const w = model.weight[hit];
-    weight += w;
-    sun += w * model.minutes[model.hitCells[hit]];
-    hour += w * model.hitHours[hit];
-  }
-  return { sunMinutes: Math.round(sun / weight), hour: hour / weight,
-    average: Math.round(model.minutes.reduce((s, m) => s + m, 0) / model.minutes.length) };
-}
-
 // A simple plan can fit fewer trees than the budget. Adding one never loses shade, so use them all.
 function fill(model, plan) {
   const chosen = [...plan];
@@ -118,6 +102,27 @@ function fill(model, plan) {
     chosen.push(open.reduce((a, b) => value(model, [...chosen, b]) > value(model, [...chosen, a]) ? b : a));
   }
   return chosen;
+}
+
+// The added spot that shades the most path the visitor left sunny: which sidewalk, and its busiest half hour.
+export function biggestAddition(model, mine, added) {
+  const covered = new Set(mine.flatMap(c => [...c.covers]));
+  let top = null;
+  for (const spot of added) {
+    const hours = new Map(), sides = [0, 0];
+    let weight = 0, sun = 0;
+    for (const hit of spot.covers) {
+      if (covered.has(hit)) continue;
+      const w = model.weight[hit], cell = model.hitCells[hit];
+      weight += w;
+      sun += w * model.minutes[cell];
+      sides[model.cells[cell].side] += w;
+      hours.set(model.hitHours[hit], (hours.get(model.hitHours[hit]) ?? 0) + w);
+    }
+    if (weight && (!top || weight > top.weight)) top = { id: spot.id, weight, side: sides[1] > sides[0] ? 1 : 0,
+      hour: [...hours].reduce((a, b) => b[1] > a[1] ? b : a)[0], sunMinutes: Math.round(sun / weight) };
+  }
+  return top;
 }
 
 export function comparePlans(model) {

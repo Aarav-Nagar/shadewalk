@@ -20,7 +20,7 @@ The page draws four real downtown blocks in 3D from OpenStreetMap data. You plan
 4. The search adds the best tree one at a time, then swaps trees until no swap helps. It is a heuristic and can stall.
 5. Both baselines are also scored. If one beats the search, the page shows it and says so.
 
-Tree pits sit 0.75 m in from the kerb. The sidewalks are drawn at chest height, so their shadows match the score; a browser test reads the pixels back and compares them with the scorer.
+Tree pits sit 0.75 m in from the kerb. The kerb comes from the road width, and none of the four streets has a mapped width, so each uses a default for its road class. That is an assumption with real effect. The sidewalks are drawn at chest height, so their shadows match the score; a browser test reads the pixels back and compares them with the scorer.
 
 ## Baselines
 
@@ -33,25 +33,25 @@ Six willow oaks, equal walkers on both sides. All numbers come from `npm run eva
 
 | Block | In sun before | Search | Even, better side | Even, both sides | Winner |
 |---|---|---|---|---|---|
-| Tucson, North Stone Avenue | 42.9% | 17.1% | 14.7% | 11.6% | search |
+| Tucson, North Stone Avenue | 42.8% | 17.1% | 14.7% | 11.6% | search |
 | Austin, Congress Avenue | 36.2% | 11.1% | 10.7% | 6.6% | search |
 | Los Angeles, South Spring Street | 39.1% | 7.5% | 6.2% | 5.7% | search |
 | Phoenix, East Adams Street | 46.8% | 31.2% | 31.4% | 16.5% | simple rule |
 
-In Phoenix the search reached 31.2%, slightly less than even spacing on the better side at 31.4%. The page shows the simple plan and says so.
+In Phoenix the search reached 31.2%, slightly less than even spacing on the better side at 31.4%. That is a small loss for the search. The page shows the simple plan and says so.
 
-| Block | Minutes of sun per day on each sidewalk | Spots | Footprints | Heights tagged / from floors / assumed | Sidewalk shade involving a mapped height |
-|---|---|---|---|---|---|
-| Tucson | 257 east, 206 west | 32 | 380 | 290 / 8 / 82 | 90% |
-| Austin | 180 east, 211 west | 32 | 95 | 19 / 38 / 38 | 94% |
-| Los Angeles | 199 southeast, 223 northwest | 70 | 122 | 115 / 6 / 1 | 100% |
-| Phoenix | 8 north, 498 south | 33 | 93 | 34 / 34 / 25 | 22% |
+| Block | Minutes of sun per day on each sidewalk | Better side for even spacing | Trees in the shown plan | Spots | Footprints | Heights tagged / from floors / assumed | Sidewalk shade involving a mapped height | Road width |
+|---|---|---|---|---|---|---|---|---|
+| Tucson | 257 east, 206 west | west | 2 east, 4 west | 32 | 380 | 290 / 8 / 82 | 90% | 10 m, class default |
+| Austin | 180 east, 211 west | west | 1 east, 5 west | 32 | 95 | 19 / 38 / 38 | 94% | 15 m, class default |
+| Los Angeles | 199 southeast, 223 northwest | northwest | 1 southeast, 5 northwest | 70 | 122 | 115 / 6 / 1 | 100% | 15 m, class default |
+| Phoenix | 8 north, 498 south | south | 0 north, 6 south | 33 | 93 | 34 / 34 / 25 | 22% | 10 m, class default |
 
 ## How the blocks were chosen
 
-[scripts/candidates.mjs](scripts/candidates.mjs) lists 11 downtown streets in six cities. [scripts/survey-blocks.mjs](scripts/survey-blocks.mjs) describes each one without planting anything, and imports no search code, so a block could not be picked for how well the search does. [eval/block-survey.json](eval/block-survey.json) holds the table, with the reason for each failure.
+[scripts/candidates.mjs](scripts/candidates.mjs) lists 11 downtown streets in six cities. [scripts/survey-blocks.mjs](scripts/survey-blocks.mjs) describes each one without planting anything, and imports no search code, so a block could not be picked for how well the search does. [eval/block-survey.json](eval/block-survey.json) holds the table, with each rule a street failed. Whether a street is commercial was judged by hand.
 
-A street passed if it is a commercial block, sidewalks are mapped along at least 70% of both sides, both sidewalks get at least 90 minutes of sun, and at least 80% of its sidewalk shade involves a building with a tagged height or floor count. Tucson (North Stone Avenue), Austin (Congress Avenue), Los Angeles (two streets) and Atlanta (Peachtree Street) passed. We took one street each from three cities with different directions: north-south in Tucson, a tilted grid in Austin, a diagonal in Los Angeles. Of the two Los Angeles streets we took Spring, with slightly more tagged heights. Atlanta runs within 9 degrees of the Tucson street and was left out. Tucson opens the page because its two sidewalks are sunny for long and unequal stretches.
+A street passed if it is a commercial block, sidewalks are mapped along at least 70% of both sides, both sidewalks get at least 90 minutes of sun, and at least 80% of its sidewalk shade involves a building with a tagged height or floor count. We wrote the thresholds down after seeing that table, though before running any search, and Miami misses the last one by a point. Tucson (North Stone Avenue), Austin (Congress Avenue), Los Angeles (two streets) and Atlanta (Peachtree Street) passed. We took one street each from three cities with different directions: north-south in Tucson, a tilted grid in Austin, a diagonal in Los Angeles. Of the two Los Angeles streets we took Spring, with slightly more tagged heights. Atlanta runs within 9 degrees of the Tucson street and was left out. Tucson opens the page because its two sidewalks are sunny for long and unequal stretches.
 
 Phoenix was the first block built. It fails these rules: its north sidewalk is under mapped canopies and almost never sunny. We keep it as the example where a simple rule is enough.
 
@@ -68,31 +68,31 @@ Nothing has been checked against measurements on any real street.
 
 The share of the achievable shade that is lost if you keep the six-oak plan after an assumption changes:
 
-| Block | Assumed heights (worst case) | Tree species (worst case) | 30% or 70% of walkers on one side (worst case) |
-|---|---|---|---|
-| Tucson | 0.7% | 34.4% (crapemyrtle) | 11.4% |
-| Austin | 0.0% | 27.3% (crapemyrtle) | 5.9% |
-| Los Angeles | 0.0% | 8.7% (lacebark-elm) | 35.0% |
-| Phoenix | 0.0% | 1.8% (crapemyrtle) | 0.0% |
+| Block | Assumed heights (worst case) | Pits moved (worst case) | Tree species (worst case) | 30% or 70% of walkers on one side (worst case) |
+|---|---|---|---|---|
+| Tucson | 0.7% | 2.2% | 34.4% (crapemyrtle) | 11.4% |
+| Austin | 0.0% | 4.7% | 27.3% (crapemyrtle) | 6.0% |
+| Los Angeles | 0.0% | 10.1% | 6.3% (crapemyrtle) | 35.1% |
+| Phoenix | 0.0% | 0.4% | 1.8% (crapemyrtle) | 0.0% |
 
-Heights tested: untagged buildings at 6, 9 and 15 m, floors at 3, 3.5 and 4 m, open canopies at 4, 6 and 9 m. Height assumptions change how sunny a street looks more than where the trees should go: on the Phoenix block, walking time in the sun before planting rises from 46.8% with 4 m canopies to 70.2% with 9 m ones.
+Pits were moved 1.5 m and 3 m towards the sidewalk and 1.5 m away. Species rows where the six spots would be too close for the wider tree are left out of the worst case. Heights tested: untagged buildings at 6, 9 and 15 m, floors at 3, 3.5 and 4 m, open canopies at 4, 6 and 9 m. Height assumptions change how sunny a street looks more than where the trees should go: on the Phoenix block, walking time in the sun before planting rises from 46.8% with 4 m canopies to 70.2% with 9 m ones.
 
 With a different budget the plan is searched again. Search against the better-side rule:
 
 | Block | 3 trees | 6 trees | 9 trees |
 |---|---|---|---|
 | Tucson | 10.3% / 6.7% | 17.1% / 14.7% | 23.2% / 17.4% |
-| Austin | 6.0% / 5.3% | 11.1% / 10.7% | 14.1% / 13.7% |
-| Los Angeles | 4.2% / 3.4% | 7.5% / 6.2% | 10.7% / 9.6% |
+| Austin | 6.0% / 5.3% | 11.1% / 10.7% | 14.1% / 13.6% |
+| Los Angeles | 4.2% / 3.3% | 7.5% / 6.2% | 10.7% / 9.6% |
 | Phoenix | 18.1% / 16.5% | 31.4% / 31.4% | 37.1% / 37.1% |
 
 On 200 made-up straight streets with random settings, the search's median gain over the both-sides rule was 21%, and over the better-side rule 0%.
 
 ## Recommendation, and when it changes
 
-1. Find the sunnier side first. Where one sidewalk is already covered, space the trees evenly on the other.
+1. Score each side before choosing. The better side for even spacing is not always the sunnier one: in Tucson and Los Angeles it is the one with less sun. Where one sidewalk is already covered, as in Phoenix, space the trees evenly on the other.
 2. Where both sidewalks are sunny for part of the day, use the search. It does better than both rules in Tucson, Austin and Los Angeles, though only narrowly in Austin.
-3. Run it again when the species, the budget or the split of walkers changes. Those move the answer more than the height assumptions do.
+3. Run it again when the species, the budget or the split of walkers changes. Check the road width on site, because it decides where the pits can go. These move the answer more than the height assumptions do.
 4. Survey each spot before planting.
 
 ## Limits

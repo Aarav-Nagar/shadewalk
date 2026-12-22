@@ -209,7 +209,13 @@ try:
                 expect(page.locator('#blocks a[aria-current=page]')).to_have_attribute('data-block', block)
                 page.screenshot(path=str(out / f'{block}-{width}x{height}.png'))
                 page.locator('#reveal').click()
-                expect(page.locator('#best-result')).to_have_text(f"{report['best'] * 100:.1f}%")
+                expect(page.locator('#best-result')).to_have_text(f"{report['search'] * 100:.1f}%")
+                simple = bool(report['substituted'])
+                expect(page.locator('#plan-title')).to_have_text('The simple plan' if simple else 'The search plan')
+                if simple:
+                    note = page.locator('#comparison-note').inner_text()
+                    assert 'beats the search' in note and 'A tie' not in note, note
+                    expect(page.locator('#summary')).to_contain_text('simple plan')
                 expect(page.locator('#why')).not_to_be_empty()
                 if width == 1440:
                     assert page.evaluate('(e => e.scrollHeight <= e.clientHeight)(document.querySelector("#plan"))'), block

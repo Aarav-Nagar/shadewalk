@@ -1,10 +1,10 @@
 // Compares placement rules over many made-up streets. Writes eval/results.json. Takes under a minute.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { build, value, optimize, exact, evenBoth, evenOneSide, pits } from '../docs/engine.js';
+import { build, value, optimize, exact, evenBoth, evenOneSide, fits, pits } from '../docs/engine.js';
 import { species } from '../docs/species.js';
 import { buildBlock, comparePlans, spacingFor, streetFrame } from '../docs/block-model.js';
 let state = 20261222; const rng = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 2 ** 32; };
-const mean = a => a.reduce((s, x) => s + x, 0) / a.length, r4 = x => +x.toFixed(4), med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length, r4 = x => +x.toFixed(4), r6 = x => +x.toFixed(6), med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
 const size = s => ({ crown: s.crown, treeHeight: s.treeHeight, spacing: Math.max(8, Math.ceil(s.crown * 0.8 / 4) * 4) });
 const oak = size(species[1]);
 function compare(o) {
@@ -52,8 +52,10 @@ const trial = (block, settings, keep) => {
     spacing: spacingFor(chosenSpecies), trees: settings.trees ?? 6, footA: settings.footA ?? 0.5 });
   const plans = comparePlans(model);
   const kept = keep && value(model, model.candidates.filter(c => keep.includes(c.id)));
-  return { model, plans, row: { before: r4(model.before), best: r4(plans.best), both: r4(plans.both), one: r4(plans.one),
-    ...(keep && { basePlan: r4(kept), shortfall: r4(plans.best ? Math.max(0, 1 - kept / plans.best) : 0) }) } };
+    const spots = keep ? model.candidates.filter(c => keep.includes(c.id)) : [];
+  const tooClose = spots.some((c, i) => !fits(c, spots.slice(0, i), model.options.spacing));
+  return { model, plans, row: { ...(tooClose && { tooClose }), before: r6(model.before), best: r6(plans.best), both: r6(plans.both), one: r6(plans.one),
+    ...(keep && { basePlan: r6(kept), shortfall: r6(plans.best ? Math.max(0, 1 - kept / plans.best) : 0) }) } };
 };
 const assume = (block, { other = block.defaultHeight, floor = block.levelHeight, roof = block.roofHeight }) => ({ ...block,
   buildings: block.buildings.map(b => {
@@ -73,7 +75,7 @@ const realBlocks = JSON.parse(readFileSync(new URL('index.json', blockDir))).map
   });
   const small = { ...model, candidates: model.candidates.filter((_, index) => index % 3 === 0), options: { ...model.options, trees: 3 } };
   const searchCheck = { candidates: small.candidates.length, trees: 3,
-    search: r4(value(small, optimize(small))), exact: r4(value(small, exact(small))) };
+    search: r6(value(small, optimize(small))), exact: r6(value(small, exact(small))) };
   const ties = [['even on the better side', plans.one], ['even on both sides', plans.both]]
     .filter(([, v]) => Math.abs(v - plans.best) < 0.0005).map(([name]) => name);
   const vary = (assumption, unit, values, change) => values.map(v => ({ assumption, value: `${v}${unit}`, ...change(v) }));
@@ -83,12 +85,17 @@ const realBlocks = JSON.parse(readFileSync(new URL('index.json', blockDir))).map
     ...vary('Height of untagged buildings', ' m', [6, 9, 15], other => run(assume(block, { other }))),
     ...vary('Height of one floor', ' m', [3, 3.5, 4], floor => run(assume(block, { floor }))),
     ...vary('Height of open canopies', ' m', [4, 6, 9], roof => run(assume(block, { roof }))),
+    // Road widths are mostly class defaults, and the pits follow the kerb, so move the pits.
+    ...vary('Tree pits moved towards the sidewalk', ' m', [-1.5, 1.5, 3], shift => run({ ...block,
+      pitOffsets: block.pitOffsets.map((offset, side) => Math.sign(offset) * Math.max(0.6, Math.abs(offset) - shift)) })),
     ...vary('Tree species', '', species.map(s => s.id), id => run(block, { species: id })),
     ...vary('Tree budget', ' trees', [3, 6, 9], trees => fresh({ trees })),
     ...vary('Walkers on the first side', '', [0.3, 0.5, 0.7], footA => run(block, { footA })),
   ];
   return { id, city: block.city, street: block.street, bearing: Math.round((Math.atan2(streetFrame(block).dx, -streetFrame(block).dy) * 180 / Math.PI + 360) % 180),
-    sides: streetFrame(block).sides, sunMinutes, ...row, search: r4(plans.search), substituted: plans.substituted, ties,
+    sides: streetFrame(block).sides, sunMinutes, ...row, search: r6(plans.search), substituted: plans.substituted, ties,
+    betterSide: evenOneSide(model)[0].side, roadWidth: block.roadWidth, roadWidthSource: block.roadWidthSource,
+    chosenPerSide: [0, 1].map(side => plans.chosen.filter(n => model.candidates.find(c => c.id === n).side === side).length),
     chosen: plans.chosen, labels: plans.chosen.map(n => model.candidates.find(c => c.id === n).label),
     bothCount: plans.bothCount, oneCount: plans.oneCount, candidates: model.candidates.length, sampleCells: model.cells.length,
     footprints: block.buildings.length, tagged, fromLevels, defaulted: block.buildings.length - tagged - fromLevels,

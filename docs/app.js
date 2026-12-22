@@ -1,5 +1,5 @@
 import { DEFAULTS, fits, insideOutline, value } from './engine.js';
-import { difference, exposure, sampleBlock, spacingFor, streetFrame } from './block-model.js';
+import { biggestAddition, exposure, sampleBlock, spacingFor, streetFrame } from './block-model.js';
 import { makeScene, viewOf } from './scene.js';
 import { species } from './species.js';
 import results from './results.js';
@@ -23,9 +23,9 @@ const block = await load(blockId);
 const layout = sampleBlock(block);
 const street = streetFrame(block);
 const byId = new Map(layout.candidates.map(p => [p.id, p]));
-// Two starting trees, so the first view has something to move: Phoenix keeps its original pair.
-const south = layout.candidates.filter(p => p.side === 1).map(p => p.id);
-const opening = blockId === 'phoenix-adams' ? [104, 111] : [0.34, 0.66].map(f => south[Math.floor(south.length * f)]);
+// Two starting trees on the near sidewalk, so the first view has something to move. Phoenix keeps its pair.
+const nearest = layout.candidates.filter(p => p.side === (viewOf(block).sign > 0 ? 1 : 0)).map(p => p.id);
+const opening = blockId === 'phoenix-adams' ? [104, 111] : [0.38, 0.62].map(f => nearest[Math.floor(nearest.length * f)]);
 const initialSpecies = species.find(s => s.id === params.get('species')) ?? species[1];
 const budgets = [3, 4, 5, 6, 7, 8, 9];
 const min = DEFAULTS.from * 60, max = DEFAULTS.to * 60;
@@ -169,16 +169,18 @@ function interact(id) {
   }
   update();
 }
+// When a simple plan beats the search, the map shows that plan and calls it what it is.
+const shownName = () => plans?.substituted ? 'simple plan' : 'search plan';
 function comparison(manualScore) {
   const visible = revealed && Boolean(plans);
   $('comparison').hidden = !visible;
   $('plan').classList.toggle('revealed', visible);
   $('reveal').disabled = !plans;
   $('reveal').textContent = !plans ? 'Calculating shade…' : !revealed ? 'Reveal the search plan'
-    : showSearch ? 'Show my trees on the map' : 'Show the search plan on the map';
+    : showSearch ? 'Show my trees on the map' : `Show the ${shownName()} on the map`;
   $('reveal').setAttribute('aria-expanded', String(visible));
   if (!visible) return;
-  const rows = [['my', manualScore], ['best', plans.best], ['both', plans.both], ['one', plans.one]];
+  const rows = [['my', manualScore], ['best', plans.search], ['both', plans.both], ['one', plans.one]];
   const widest = Math.max(...rows.map(r => r[1]), 1e-9);
   for (const [name, score] of rows) {
     $(`${name}-result`).textContent = percent(score);
@@ -186,41 +188,37 @@ function comparison(manualScore) {
   }
   const text = [];
   const ties = [['even spacing on the better side', plans.one], ['even spacing on both sides', plans.both]]
-    .filter(([, score]) => percent(score) === percent(plans.best)).map(([name]) => name);
+    .filter(([, score]) => !plans.substituted && percent(score) === percent(plans.best)).map(([name]) => name);
   if (ties.length) text.push(`A tie: ${ties.join(' and ')} does as well as the search here.`);
-  if (state.manual.length !== plans.chosen.length) text.push(`Your plan uses ${trees(state.manual.length)}. The search plan uses ${plans.chosen.length}.`);
+  if (state.manual.length !== plans.chosen.length) text.push(`Your plan uses ${trees(state.manual.length)}. The ${shownName()} uses ${plans.chosen.length}.`);
   if (plans.bothCount !== plans.chosen.length || plans.oneCount !== plans.chosen.length) text.push(
     `With this spacing and blocking, the both-sides plan fits ${plans.bothCount} trees and the better-side plan fits ${plans.oneCount}.`);
-  if (plans.substituted) text.unshift(`The search alone reached ${percent(plans.search)}, so the plan shown is ${plans.substituted}.`);
+  if (plans.substituted) text.unshift(`Spacing ${plans.substituted.replace('even ', 'trees evenly ')} beats the search here, so the map shows that simple plan.`);
   $('comparison-note').textContent = text.join(' ');
   $('why').textContent = why(manualScore);
 }
-const clock = hour => formatTime(Math.round(hour * 2) * 30);
+const clock = hour => formatTime(Math.round(hour * 60));
 const list = items => items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
-// One sentence on where the search went and you did not, worked out from the shade those spots add.
+// One sentence on the largest difference between your spots and the plan shown.
 function why(manualScore) {
   const model = models.get(geometryKey(selectedSpecies()));
-  const added = layout.candidates.map(c => c.id).filter(id => plans.chosen.includes(id) && !state.manual.includes(id));
-  if (!added.length) return 'You picked the same spots as the search.';
-  if (!state.manual.length) return 'Plant some trees to see where your choice and the search differ.';
-  if (manualScore > plans.best + 0.0005) return 'Your plan beats the search. It is not guaranteed to find the best one.';
-  if (percent(manualScore) === percent(plans.best)) return 'You used different spots and did as well as the search.';
+  const added = plans.chosen.filter(id => !state.manual.includes(id));
+  const other = plans.substituted ? 'simple plan' : 'search';
+  if (!added.length) return `You picked the same spots as the ${other}.`;
+  if (!state.manual.length) return `Plant some trees to see where your choice and the ${other} differ.`;
+  if (manualScore > plans.best + 0.0005) return 'Your plan beats the search, which is not guaranteed to find the best one.';
+  if (percent(manualScore) === percent(plans.best)) return `You used different spots and did as well as the ${other}.`;
   const spots = ids => model.candidates.filter(c => ids.includes(c.id));
-  const extra = difference(model, spots(state.manual), spots(plans.chosen));
-  if (!extra) return '';
-  const labels = added.map(id => byId.get(id).label);
-  const named = labels.length > 4 ? `${labels.slice(0, 3).join(', ')} and ${labels.length - 3} more spots` : list(labels);
-  const compare = extra.sunMinutes > extra.average * 1.05 ? `more than the ${extra.average} an average stretch gets`
-    : extra.sunMinutes < extra.average * 0.95 ? `though an average stretch gets ${extra.average}`
-      : `about the same as an average stretch`;
-  return `The search also planted ${named}. Those trees shade path you left sunny, mostly around ${clock(extra.hour)}. That path gets ${extra.sunMinutes} minutes of sun a day, ${compare}.`;
+  const top = biggestAddition(model, spots(state.manual), spots(added));
+  if (!top) return '';
+  return `The biggest difference is ${byId.get(top.id).label}, which shades the ${street.sides[top.side]} sidewalk most around ${clock(top.hour)}, on path that gets ${top.sunMinutes} minutes of sun a day.`;
 }
 const trees = n => `${n} ${n === 1 ? 'tree' : 'trees'}`;
 function summary(model, ids) {                          // one sentence and one bar: the whole walk, sun and shade
   if (!model) return;
   const moved = value(model, model.candidates.filter(p => ids.includes(p.id)));
   const left = Math.max(0, model.before - moved);
-  const whose = showSearch && plans ? `The search plan’s ${trees(ids.length)}` : `Your ${trees(ids.length)}`;
+  const whose = showSearch && plans ? `The ${shownName()}’s ${trees(ids.length)}` : `Your ${trees(ids.length)}`;
   const verb = ids.length === 1 && !(showSearch && plans) ? 'cuts' : 'cut';
   const strong = text => Object.assign(document.createElement('strong'), { textContent: text });
   if (ids.length) $('summary').replaceChildren(`${whose} ${verb} walking time in the sun from ${percent(model.before)} to `, strong(percent(left)), '.');
@@ -232,11 +230,11 @@ function summary(model, ids) {                          // one sentence and one 
   const title = name => name[0].toUpperCase() + name.slice(1);
   $('sides').replaceChildren(...[`${title(street.sides[0])} sidewalk: ${sunny(0)} minutes of sun a day.`,
     `${title(street.sides[1])} sidewalk: ${sunny(1)} minutes.`].map(text => Object.assign(document.createElement('span'), { textContent: text })));
-  $('plan-title').textContent = showSearch && plans ? 'The search plan' : 'Your planting plan';
+  $('plan-title').textContent = showSearch && plans ? `The ${shownName()}` : 'Your planting plan';
   const parts = [1 - model.before, moved, left];
   [...$('walk').children].forEach((part, i) => { part.style.width = `${parts[i] * 100}%`; });
   $('walk').setAttribute('aria-label', `Walking time: ${percent(parts[0])} shade already, ${percent(moved)} shaded by the trees, ${percent(left)} still in sun.`);
-  document.querySelector('.walk-key .gained').textContent = showSearch && plans ? 'search trees' : 'from your trees';
+  document.querySelector('.walk-key .gained').textContent = showSearch && plans ? `${shownName()} trees`.replace('search plan', 'search') : 'from your trees';
 }
 function update() {
   requestPlans();
@@ -246,7 +244,7 @@ function update() {
   const minutes = model && exposure(model, chosen(active));
   scene.update({ species: s, active, overlay: $('overlay').checked, minutes, maxMinutes: max - min,
     status: id => state.blocked.includes(id) ? 'blocked' : active.includes(id) ? showSearch ? 'search' : 'planted' : 'open' });
-  $('count').textContent = `${state.manual.length} of ${state.budget} trees planted`;
+  $('count').textContent = `${showSearch && plans ? 'Your own plan: ' : ''}${state.manual.length} of ${state.budget} trees planted`;
   summary(model, active);
   $('species').value = state.species;
   linkBlocks();
@@ -392,7 +390,7 @@ $('print').onclick = () => {
   const section = $('print-plan');
   section.replaceChildren();
   const line = (tag, str, parent = section) => { const node = document.createElement(tag); node.textContent = str; parent.append(node); return node; };
-  line('h1', `${block.street}: ${searchShown ? 'search plan' : 'planting plan'}`);
+  line('h1', `${block.street}: ${searchShown ? shownName() : 'planting plan'}`);
   line('p', `${block.city}, ${block.limits}. ${ids.length} of ${state.budget} trees, ${s.name} (${s.latin}). Modeled on ${seasonDate}, ${formatTime(min)} to ${formatTime(max)} solar time.`);
   line('p', model ? `This plan cuts walking time in the sun from ${percent(model.before)} to ${percent(Math.max(0, model.before - score))}.` : 'The shade result is still calculating.').className = 'headline';
   section.append(planDrawing(ids));
@@ -402,7 +400,7 @@ $('print').onclick = () => {
     const spot = byId.get(id), row = line('tr', '', table);
     for (const text of [i + 1, spot.label, spot.sideName, Math.round(spot.distance)]) line('td', text, row);
   });
-  if (plans) line('p', `Walking time moved into shade: this plan ${percent(score ?? 0)}, search ${percent(plans.best)}, even on both sides ${percent(plans.both)}, even on the better side ${percent(plans.one)}.`);
+  if (plans) line('p', `Walking time moved into shade: this plan ${percent(score ?? 0)}, search ${percent(plans.search)}, even on both sides ${percent(plans.both)}, even on the better side ${percent(plans.one)}.`);
   line('h2', 'Check before planting');
   line('p', 'The spots have not been surveyed. Solid mature crowns, flat ground and equal traffic on both sidewalks are assumed. Existing trees, pipes, wires, driveways and soil are not included.');
   line('p', $('height-info').textContent);
@@ -426,10 +424,12 @@ function findings() {
   $('finding-ties').textContent = `${wins.length ? `The search does better than both simple plans in ${list(wins.map(city))}. ` : ''}${tied.map(r =>
     r.substituted ? `In ${city(r)} the search reached ${percent(r.search)}, just under ${r.substituted === 'even on both sides' ? percent(r.both) : percent(r.one)} for even spacing ${r.substituted.slice(5)}, so the page shows the simple plan.`
       : `${city(r)} is a tie with ${list(r.ties.map(t => 'even spacing ' + t.slice(5)))}.`).join(' ')}`;
-  const worst = (r, names) => r.sensitivity.filter(x => names.includes(x.assumption) && x.shortfall !== undefined)
+  const worst = (r, names) => r.sensitivity.filter(x => names.includes(x.assumption) && x.shortfall !== undefined && !x.tooClose)
     .reduce((a, b) => b.shortfall > a.shortfall ? b : a);
   const heights = Math.max(...all.map(r => worst(r, ['Height of untagged buildings', 'Height of one floor', 'Height of open canopies']).shortfall));
   $('finding-heights').textContent = `Changing the assumed heights costs the chosen plan at most ${percent(heights)} of the shade the search could get with those heights.`;
+  const kerb = all.map(r => `${city(r)} ${percent(worst(r, ['Tree pits moved towards the sidewalk']).shortfall)}`);
+  $('finding-kerb').textContent = `Where the pits can go also matters. Road widths are mostly not mapped. Moving every pit up to 3 m towards the sidewalk, or 1.5 m away, and keeping the same spots gives up at most: ${kerb.join(', ')}.`;
   const changes = all.map(r => {
     const x = worst(r, ['Tree species', 'Walkers on the first side']);
     const what = x.assumption === 'Tree species' ? `a ${x.value.replace('-', ' ')} is planted instead`
