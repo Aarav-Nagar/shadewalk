@@ -200,7 +200,7 @@ const list = items => items.length < 2 ? items.join('') : `${items.slice(0, -1).
 // One sentence on where the search went and you did not, worked out from the shade those spots add.
 function why(manualScore) {
   const model = models.get(geometryKey(selectedSpecies()));
-  const added = plans.chosen.filter(id => !state.manual.includes(id));
+  const added = layout.candidates.map(c => c.id).filter(id => plans.chosen.includes(id) && !state.manual.includes(id));
   if (!added.length) return 'You picked the same spots as the search.';
   if (!state.manual.length) return 'Plant some trees to see where your choice and the search differ.';
   if (manualScore > plans.best + 0.0005) return 'Your plan beats the search. It is not guaranteed to find the best one.';
@@ -213,7 +213,7 @@ function why(manualScore) {
   const compare = extra.sunMinutes > extra.average * 1.05 ? `more than the ${extra.average} an average stretch gets`
     : extra.sunMinutes < extra.average * 0.95 ? `though an average stretch gets ${extra.average}`
       : `about the same as an average stretch`;
-  return `The search also planted ${named}. Those trees shade path you left in the sun, mostly around ${clock(extra.hour)}, where the sun falls ${extra.sunMinutes} minutes a day, ${compare}.`;
+  return `The search also planted ${named}. Those trees shade path you left sunny, mostly around ${clock(extra.hour)}. That path gets ${extra.sunMinutes} minutes of sun a day, ${compare}.`;
 }
 const trees = n => `${n} ${n === 1 ? 'tree' : 'trees'}`;
 function summary(model, ids) {                          // one sentence and one bar: the whole walk, sun and shade
@@ -373,9 +373,9 @@ function planDrawing(ids) {
   drawing.append(svg('rect', { x: -half, y: -block.roadWidth / 2, width: half * 2, height: block.roadWidth, fill: '#e4e4ee' }));
   for (const [side, row] of rows.entries()) {
     drawing.append(svg('line', { x1: -half + 6, x2: half - 6, y1: row, y2: row, stroke: '#1d1b52', 'stroke-width': 0.4 }),
-      svg('text', { x: -half + 1, y: row + (side ? 5 : -3), 'font-size': 3.4 }, `${street.sides[side]} sidewalk`));
+      svg('text', { x: -half + 1, y: row + (side ? 5 : -3), 'font-size': 2.4 }, `${street.sides[side]} sidewalk`));
   }
-  drawing.append(svg('text', { x: 0, y: 1.3, 'font-size': 3.6, 'text-anchor': 'middle' }, block.street));
+  drawing.append(svg('text', { x: 0, y: 1.3, 'font-size': 2.6, 'text-anchor': 'middle' }, block.street));
   for (const spot of layout.candidates) {
     const [x, y] = turned(spot), order = ids.indexOf(spot.id);
     if (order < 0) drawing.append(svg('rect', { x: x - 0.7, y: y - 0.7, width: 1.4, height: 1.4, fill: 'none', stroke: '#1d1b52', 'stroke-width': 0.25 }));
@@ -409,6 +409,35 @@ $('print').onclick = () => {
   line('p', 'Map data © OpenStreetMap contributors, openstreetmap.org/copyright');
   window.print();
 };
+// Findings below the scene, written from the evaluation file.
+function findings() {
+  const all = results.realBlocks;
+  const table = $('findings-table');
+  const row = (cells, tag = 'td') => {
+    const tr = document.createElement('tr');
+    cells.forEach((text, i) => tr.append(Object.assign(document.createElement(i ? tag : 'th'), { textContent: text })));
+    table.append(tr);
+  };
+  table.replaceChildren();
+  row(['Block', 'Search', 'Even, better side', 'Even, both sides'], 'th');
+  for (const r of all) row([r.city.split(',')[0], percent(r.best), percent(r.one), percent(r.both)]);
+  const city = r => r.city.split(',')[0];
+  const wins = all.filter(r => !r.ties.length), tied = all.filter(r => r.ties.length);
+  $('finding-ties').textContent = `${wins.length ? `The search does better than both simple plans in ${list(wins.map(city))}. ` : ''}${tied.map(r =>
+    `${city(r)} is a tie with even spacing on the better side${r.substituted ? `: the search alone reached ${percent(r.search)}, so the simple plan is shown` : ''}.`).join(' ')}`;
+  const worst = (r, names) => r.sensitivity.filter(x => names.includes(x.assumption) && x.shortfall !== undefined)
+    .reduce((a, b) => b.shortfall > a.shortfall ? b : a);
+  const heights = Math.max(...all.map(r => worst(r, ['Height of untagged buildings', 'Height of one floor', 'Height of open canopies']).shortfall));
+  $('finding-heights').textContent = `Changing the assumed heights costs the chosen plan at most ${percent(heights)} of the shade the search could get with those heights.`;
+  const changes = all.map(r => {
+    const x = worst(r, ['Tree species', 'Walkers on the first side']);
+    const what = x.assumption === 'Tree species' ? `a ${x.value.replace('-', ' ')} is planted instead`
+      : `${Math.round(Number(x.value) * 100)}% of walkers use the ${r.sides[0]} side`;
+    return `In ${city(r)}, keeping these spots when ${what} gives up ${percent(x.shortfall)}.`;
+  });
+  $('finding-changes').textContent = `The species and where people walk matter more. ${changes.join(' ')} Run the search again when either changes.`;
+}
+findings();
 setTime();
 update();
 $('overlay').addEventListener('change', stopSweep);

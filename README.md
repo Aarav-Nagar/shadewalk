@@ -1,100 +1,132 @@
 # Shadewalk
 
-Shadewalk picks the planting spots where a few street trees will shade the most people walking.
+Which planting spots should get a town's few street trees, so that people walking get the most shade?
 
-**[Original release](https://aarav-nagar.github.io/shadewalk/)**
+![North Stone Avenue in Tucson with the search plan shown](docs/screenshot.png)
 
-The v2 checkpoint models East Adams Street in Phoenix, between Central Avenue and 1st Street. Place or block a tree directly on the map or use the planting spot menu. The search compares your layout with even spacing on both sides and on the better side. The copy link restores species, budget, time, planted trees, blocked spots and the selected comparison view. The print button uses the plan currently displayed.
+The page draws four real downtown blocks in 3D from OpenStreetMap data. You plant trees or block spots, watch the shadows cross the day, then compare your plan with a search and two simple rules.
 
-## The problem
-
-A town has money for a few trees and a street with many possible spots. A badly placed tree can spend the afternoon shading a wall or an empty road.
+## Decision, objective, constraints
 
 - **Decision:** which open planting spots get a tree.
-- **Goal:** move the largest share of walking time from sun to shade.
-- **Limits:** a fixed number of trees, a minimum gap between trees, and blocked spots such as driveways.
+- **Objective:** the largest share of walking time moved from sun to shade, on both sidewalks, 09:00 to 18:00 solar time on July 15.
+- **Constraints:** a tree budget (3 to 9), a minimum gap between trees (8 m or 0.8 crown widths), one of 4 species, and spots you block.
 
-## Phoenix block
+## Method
 
-The static [Phoenix snapshot](docs/blocks/phoenix-adams.json) contains mapped building ways, building parts, open canopies, road lines and two sidewalk paths. Regenerate it with `node scripts/fetch-blocks.mjs`. The script requests Overpass first and uses the OpenStreetMap map API as a fallback. The snapshot records the responding endpoint, data timestamp and height source per footprint. [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) provide the map data under the Open Database License.
+1. The sun's position comes from latitude, date and solar time (Cooper's declination formula).
+2. Buildings and parts are prisms from their mapped outlines. Open canopies are thin roofs. Each tree crown is a solid sphere at mature size.
+3. Each sidewalk is sampled about every 2 m at chest height, 1.1 m, every half hour. A sample is shaded if the line to the sun hits a building or a crown.
+4. The search adds the best tree one at a time, then swaps trees until no swap helps. It is a heuristic and can stall.
+5. Both baselines are also scored. If one beats the search, the page shows it and says so.
 
-Explicit height tags take precedence. An available building floor count is multiplied by 3 m. Buildings missing both use 9 m. Ways tagged `building=roof` are canopies with no walls: they are modeled as 0.3 m slabs, at 4 m when no height is tagged. Their real height is unknown and it changes how much sun the north sidewalk gets, so `canopySensitivity` in [the evaluation output](eval/results.json) reports 4 m, 6 m and 9 m. Road widths are taken from mapped tags where available and estimated by road class otherwise. Window bands are illustrative. Tree pits are placed about 0.75 m in from the kerb on both sides. Buildings in front of the south sidewalk are drawn cut down but cast their full shadows. Multipolygon relations and buildings outside the snapshot are omitted.
+Tree pits sit 0.75 m in from the kerb. The sidewalks are drawn at chest height, so their shadows match the score; a browser test reads the pixels back and compares them with the scorer.
 
-We sample each sidewalk in roughly 2 m sections. The stripe colors count direct sun from 09:00 to 18:00 in half-hour bins, using the sun's position at the middle of each bin. Each sample is 1.1 m above the ground. The sidewalks are drawn at that height, so the shadows on them match the score. Shadows on roads and lots are drawn at ground level. The tests compare scoring rays against the rendered building and crown meshes. Each drawn tree has leaves and a trunk that cast nothing, inside an unseen sphere that casts the shadow.
+## Baselines
 
-The `realBlocks` entries in the evaluation output hold the Phoenix results. On this block the search ties even spacing on the better side. The worker computes the results shown during play. The walk is assumed to have equal foot traffic on each side. A city would need to survey each spot, check planting conditions and measure local use and shade before making a real planting decision.
+- **Even on both sides:** half the trees spaced evenly on each sidewalk.
+- **Even on the better side:** all trees spaced evenly on whichever side scores higher.
 
-## Straight-street reference model
+## Results
 
-1. The sun's position comes from latitude, date and solar time, using Cooper's formula for the sun's declination.
-2. Buildings are continuous walls. Each tree crown is a sphere at the top of the tree.
-3. A walker is shaded when the line from chest height (1.1 m) to the sun hits a wall or a crown.
-4. The model checks both sidewalks every 2 m and every half hour from 9:00 to 18:00. Each check is weighted by how many people walk on that side.
-5. The search adds the best tree each time. It then swaps trees until no swap helps.
+Six willow oaks, equal walkers on both sides. All numbers come from `npm run eval` ([eval/results.json](eval/results.json)). A test checks this table against that file.
 
-The street is 120 m long and 20 m wide, with 30 planting spots on each side.
+| Block | In sun before | Search | Even, better side | Even, both sides | Winner |
+|---|---|---|---|---|---|
+| Tucson, North Stone Avenue | 42.9% | 17.1% | 14.7% | 11.6% | search |
+| Austin, Congress Avenue | 36.2% | 11.1% | 10.7% | 6.6% | search |
+| Los Angeles, South Spring Street | 39.1% | 7.5% | 6.2% | 5.7% | search |
+| Phoenix, East Adams Street | 46.8% | 31.4% | 31.4% | 16.5% | tie |
 
-## Straight-street results
+In Phoenix the search alone reached 31.2%, slightly less than even spacing on the better side at 31.4%. The page shows the simple plan. So this block is a tie in what we recommend and a small loss for the search.
 
-All numbers come from `npm run eval`, which writes [`eval/results.json`](eval/results.json).
+| Block | Minutes of sun per day on each sidewalk | Spots | Footprints | Heights tagged / from floors / assumed | Sidewalk shade involving a mapped height |
+|---|---|---|---|---|---|
+| Tucson | 257 east, 206 west | 32 | 380 | 290 / 8 / 82 | 90% |
+| Austin | 180 east, 211 west | 32 | 95 | 19 / 38 / 38 | 94% |
+| Los Angeles | 199 southeast, 223 northwest | 70 | 122 | 115 / 6 / 1 | 100% |
+| Phoenix | 8 north, 498 south | 33 | 93 | 34 / 34 / 25 | 22% |
 
-**200 random streets.** Building heights, direction, latitude, walkers, tree type, number of trees and blocked spots all varied.
+## How the blocks were chosen
 
-| Plan | Walking time moved from sun to shade (mean) |
-|---|---|
-| Even spacing on both sides | 12.1% |
-| Even spacing on the better side | 14.6% |
-| Shadewalk | 14.8% |
+[scripts/candidates.mjs](scripts/candidates.mjs) lists 11 downtown streets in six cities. [scripts/survey-blocks.mjs](scripts/survey-blocks.mjs) describes each one without planting anything, and imports no search code, so a block could not be picked for how well the search does. [eval/block-survey.json](eval/block-survey.json) holds the table, with the reason for each failure.
 
-Before planting, walkers were in the sun 60.6% of the time on average.
+A street passed if it is a commercial block, sidewalks are mapped along at least 70% of both sides, both sidewalks get at least 90 minutes of sun, and at least 80% of its sidewalk shade involves a building with a tagged height or floor count. Tucson (North Stone Avenue), Austin (Congress Avenue), Los Angeles (two streets) and Atlanta (Peachtree Street) passed. We took one street each from three cities with different directions: north-south in Tucson, a tilted grid in Austin, a diagonal in Los Angeles. Of the two Los Angeles streets we took Spring, with slightly more tagged heights. Atlanta runs within 9 degrees of the Tucson street and was left out. Tucson opens the page because its two sidewalks are sunny for long and unequal stretches.
 
-- Shadewalk's median gain over the both-sides plan was 21%.
-- Its median gain over the better-side plan was 0%. It won by more than 10% on only 2 of 200 streets.
+Phoenix was the first block built. It fails these rules: its north sidewalk is under mapped canopies and almost never sunny. We keep it as the example where a simple rule is enough.
 
-**Search check.** In 60 small cases with three trees, we also tried every possible layout. The search matched the best score in all 60.
+## Validation
 
-**Sensitivity.** We changed one setting at a time, for 24 settings in total: latitude, date, building height, hours, tree type, walkers and number of trees. The same trees gave 1.7 to 3.0 times as much shade on an east–west street as on a north–south one.
+- Unit tests compare the scorer's rays with the rendered building and crown meshes on every block.
+- A browser test reads shadow pixels from the screen and compares them with the scorer, on every block at three times.
+- On a smaller version of each block (every third spot, 3 trees) we tried every layout. The search found the best one on all four.
+- On a made-up straight street model, the search matched the best layout in 60 of 60 small cases.
 
-**Young trees.** The best layout for full-grown willow oaks was also the best when they were half that size. Planning around the small size lost some shade later: 28.0% instead of 30.3%.
+Nothing has been checked against measurements on any real street.
 
-## What we recommend
+## Sensitivity
 
-1. Plant east–west streets first.
-2. Work out which side is better before choosing spots.
-3. Space the trees evenly on that side. Use the search when many spots are blocked.
+The share of the achievable shade that is lost if you keep the six-oak plan after an assumption changes:
 
-The better side changes. On an east–west street at 40° or 47° latitude, all six oaks went on the north side. At 25°, four of the six went on the south side. When 70% of walkers used the north side, all six trees went there.
+| Block | Assumed heights (worst case) | Tree species (worst case) | 30% or 70% of walkers on one side (worst case) |
+|---|---|---|---|
+| Tucson | 0.7% | 34.4% (crapemyrtle) | 11.4% |
+| Austin | 0.0% | 27.3% (crapemyrtle) | 5.9% |
+| Los Angeles | 0.0% | 8.7% (lacebark-elm) | 35.0% |
+| Phoenix | 0.0% | 1.8% (crapemyrtle) | 0.0% |
+
+Heights tested: untagged buildings at 6, 9 and 15 m, floors at 3, 3.5 and 4 m, open canopies at 4, 6 and 9 m. Height assumptions change how sunny a street looks more than where the trees should go: on the Phoenix block, walking time in the sun before planting rises from 46.8% with 4 m canopies to 70.2% with 9 m ones.
+
+With a different budget the plan is searched again. Search against the better-side rule:
+
+| Block | 3 trees | 6 trees | 9 trees |
+|---|---|---|---|
+| Tucson | 10.3% / 6.7% | 17.1% / 14.7% | 23.2% / 17.4% |
+| Austin | 6.0% / 5.3% | 11.1% / 10.7% | 14.1% / 13.7% |
+| Los Angeles | 4.2% / 3.4% | 7.5% / 6.2% | 10.7% / 9.6% |
+| Phoenix | 18.1% / 16.5% | 31.4% / 31.4% | 37.1% / 37.1% |
+
+On 200 made-up straight streets with random settings, the search's median gain over the both-sides rule was 21%, and over the better-side rule 0%.
+
+## Recommendation, and when it changes
+
+1. Find the sunnier side first. Where one sidewalk is already covered, space the trees evenly on the other.
+2. Where both sidewalks are sunny for part of the day, use the search. It does better than both rules in Tucson, Austin and Los Angeles, though only narrowly in Austin.
+3. Run it again when the species, the budget or the split of walkers changes. Those move the answer more than the height assumptions do.
+4. Survey each spot before planting.
 
 ## Limits
 
-- The reference streets are made up. The Phoenix scenario uses mapped geometry. Neither model has local measurements of shade, temperature or walker counts.
-- Crowns are solid spheres. Real leaves let some light through, and trees near walls get pruned.
-- Walkers are spread evenly through the day.
-- Clouds, soil, pipes, wires, cost and tree survival are left out.
-- Tree sizes are single values chosen from inside published ranges.
-
-A city would need a site check before planting anything.
+- Crowns are solid spheres at mature size. Real leaves pass some light, and young trees are smaller.
+- The ground is flat. Roof shapes are flat. Courtyards in multipolygon buildings are filled.
+- Sidewalks are drawn straight, at the middle distance of the mapped pieces. Phoenix uses its mapped lines.
+- Existing trees, pipes, wires, driveways, soil, cost and tree survival are left out.
+- Walkers are spread evenly through the day. There are no counts.
+- Clouds and air temperature are not modeled. This measures shade, not heat.
+- Buildings missing from the map, or beyond the downloaded area, cast nothing.
 
 ## Run it
 
-You need Node 22 or newer. There are no packages to install.
+Node 22 or newer. No packages to install.
 
 ```
 npm start        # http://localhost:4174
-npm test         # Engine checks, including mesh agreement on the Phoenix block
-npm run eval     # Rebuilds the reference and real-block evaluations
+npm test         # engine, mesh agreement and README checks
+npm run eval     # rebuilds eval/results.json and docs/results.js
+node scripts/fetch-blocks.mjs     # downloads the blocks again from OpenStreetMap
+node scripts/survey-blocks.mjs    # rebuilds the candidate table
 ```
 
-`python tests/browser.py <screenshot folder>` checks the page at three widths on port 4191. It needs Python, Playwright and Chromium. The Three.js distribution and the Overpass font are bundled in [docs/vendor](docs/vendor) with their licenses.
+`python tests/browser.py <screenshot folder>` checks every block at three widths on port 4191. It needs Python, Playwright and Chromium. `python video/make_demo.py --check` checks the demo script (Windows).
 
 ## Sources
 
-Tree size ranges come from NC State Extension: [crapemyrtle](https://plants.ces.ncsu.edu/plants/lagerstroemia-indica/), [willow oak](https://plants.ces.ncsu.edu/plants/quercus-phellos/), [red maple](https://plants.ces.ncsu.edu/plants/acer-rubrum/) and [lacebark elm](https://plants.ces.ncsu.edu/plants/ulmus-parvifolia/).
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. Each block file records when it was downloaded.
+- Tree sizes are chosen inside ranges from NC State Extension: [crapemyrtle](https://plants.ces.ncsu.edu/plants/lagerstroemia-indica/), [willow oak](https://plants.ces.ncsu.edu/plants/quercus-phellos/), [red maple](https://plants.ces.ncsu.edu/plants/acer-rubrum/), [lacebark elm](https://plants.ces.ncsu.edu/plants/ulmus-parvifolia/). The species are there to compare sizes. They are not planting advice for these cities.
+- [three.js](docs/vendor/THREE-LICENSE.txt) and the [Overpass font](docs/vendor/OVERPASS-OFL.txt) are bundled with their licences.
 
-## Who made this
+## How AI was used
 
-Claude Code, an AI coding tool, wrote the code, tests and text on December 22, 2026, at Aarav Nagar's request. The checks were the unit tests, the browser test and the comparison with every possible layout. No person has reviewed the model independently.
-
-Codex implemented the v2 Phoenix checkpoint. Claude Code then fixed the canopy model and redesigned the page.
+Claude Code and OpenAI Codex models wrote the code, tests and text at Aarav Nagar's request. The demo narration is a computer voice. No person has reviewed the model independently.
 
 MIT licence for the project code.

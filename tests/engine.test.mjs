@@ -205,3 +205,14 @@ test('sides are named by compass direction', () => {
   assert.equal(compassName(-1, 0), 'west');
   assert.deepEqual(streetFrame(phoenix).sides, ['north', 'south']);
 });
+
+test('the results table in the README matches the evaluation file', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const { realBlocks } = JSON.parse(readFileSync(new URL('../eval/results.json', import.meta.url)));
+  const percent = n => `${(n * 100).toFixed(1)}%`;
+  assert.equal(realBlocks.length, index.length);
+  for (const b of realBlocks) {
+    const row = `| ${b.city.split(',')[0]}, ${b.street} | ${percent(b.before)} | ${percent(b.best)} | ${percent(b.one)} | ${percent(b.both)} | ${b.ties.length ? 'tie' : 'search'} |`;
+    assert.ok(readme.includes(row), row);
+  }
+});
