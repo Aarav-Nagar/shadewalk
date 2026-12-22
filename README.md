@@ -77,7 +77,7 @@ The share of the achievable shade that is lost if you keep the six-oak plan afte
 
 Pits were moved 1.5 m and 3 m towards the sidewalk and 1.5 m away. Species rows where the six spots would be too close for the wider tree are left out of the worst case. Heights tested: untagged buildings at 6, 9 and 15 m, floors at 3, 3.5 and 4 m, open canopies at 4, 6 and 9 m. Height assumptions change how sunny a street looks more than where the trees should go: on the Phoenix block, walking time in the sun before planting rises from 46.8% with 4 m canopies to 70.2% with 9 m ones.
 
-With a different budget the plan is searched again. Search against the better-side rule:
+With a different budget the plan is worked out again. Each cell gives the plan the page shows (the best of the search and the simple rules), then the better-side rule:
 
 | Block | 3 trees | 6 trees | 9 trees |
 |---|---|---|---|
