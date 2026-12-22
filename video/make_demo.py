@@ -26,7 +26,9 @@ try:
     with sync_playwright() as p:
         exe = pathlib.Path(os.environ['LOCALAPPDATA']) / 'ms-playwright/chromium-1255/chrome-win64/chrome.exe'
         ctx = p.chromium.launch(executable_path=str(exe) if exe.exists() else None).new_context(viewport={'width': 1280, 'height': 720}, record_video_dir=str(tmp / 'v'), record_video_size={'width': 1280, 'height': 720})
-        page = ctx.new_page(); page.goto(f'http://127.0.0.1:{port}/'); page.wait_for_selector('#layouts input'); start = time.monotonic(); at = 0.0
+        page = ctx.new_page(); page.goto(f'http://127.0.0.1:{port}/'); page.wait_for_selector('#layouts input')
+        for top in (300, 0): page.evaluate('t => scrollTo({ top: t, behavior: "instant" })', top); time.sleep(0.6)  # the recorder needs a repaint to use the full frame
+        start = time.monotonic(); at = 0.0
         def end(i):
             global at
             at += dur[i]; late = time.monotonic() - start - at
