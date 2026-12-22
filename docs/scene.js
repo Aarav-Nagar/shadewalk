@@ -8,7 +8,7 @@ const palette = {
   wall: ['#ffbd6b', '#55509f'], canopy: ['#fffbe8', '#8481c8'], trunk: ['#a4533f', '#463576'],
 };
 const sky = '#eef3fb';
-const heat = ['#27237a', '#6f66c6', '#ffd23f', '#e8540c'].map(n => new T.Color(n));
+const heat = ['#27237a', '#7a4fc0', '#ef5f93', '#ffc233', '#e8540c'].map(n => new T.Color(n));
 const leaves = {
   'willow-oak': ['#5c9e3b', '#23566b'], 'red-maple': ['#2f8a4e', '#1c4a6e'],
   'lacebark-elm': ['#8cae2c', '#2e5a6a'], crapemyrtle: ['#f2589c', '#7a3589'],
@@ -141,6 +141,15 @@ export function treeGroup(tree, species) {
   return group;
 }
 
+// Buildings between the camera and the south sidewalk would hide it, so they are drawn cut down.
+export function cutAway(block, building) {
+  const south = block.sidewalks[1].points, line = Math.max(...south.map(p => p[1]));
+  const x = building.outline.map(p => p[0]), y = building.outline.map(p => p[1]);
+  return !building.roof && Math.min(...y) > line && Math.min(...y) < line + 60 &&
+    Math.max(...x) > south[0][0] && Math.min(...x) < south.at(-1)[0];
+}
+const stub = 0.7;                                        // drawn height of a cut building, in metres
+
 // Windows as thin painted bands, so the faces of a tall building read as floors.
 function addWindows(scene, building, material) {
   const ring = building.outline, base = building.base ?? 0;
@@ -210,8 +219,8 @@ function treePit(spot) {
     pit.add(mesh);
     return mesh;
   };
-  part(2.5, 2.5, '#1d1b52', 0);
-  part(2.15, 2.15, '#ffffff', 0.01);
+  part(2.3, 2.3, '#1d1b52', 0);
+  part(2, 2, '#ffffff', 0.01);
   const soil = part(1.6, 1.6, '#ffffff', 0.02);
   const plus = [part(1.05, 0.3, '#1d1b52', 0.03), part(0.3, 1.05, '#1d1b52', 0.03)];
   const cross = [part(2, 0.4, '#ffffff', 0.04, Math.PI / 4), part(2, 0.4, '#ffffff', 0.04, -Math.PI / 4)];
@@ -234,7 +243,7 @@ export function frame(width, height, insets, angle, tilt, zoom) {
   const cx = insets.left + free.w / 2, cy = insets.top + free.h / 2;
   return { left: -cx * unit, right: (width - cx) * unit, top: cy * unit, bottom: -(height - cy) * unit };
 }
-const homeTilt = 1.08;
+const homeTilt = 0.95;
 const homeAngle = ratio => Math.PI - (ratio < 1.25 ? 0.42 : 0.36);
 
 export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, onTouch) {
@@ -272,6 +281,13 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
   const solid = [];
   for (const building of block.buildings) {
     const geometry = buildingGeometry(building);
+    if (cutAway(block, building)) {                      // a low drawing, with the full height still casting
+      const caster = new T.Mesh(geometry, unseen);
+      caster.castShadow = true;
+      const low = buildingGeometry({ ...building, height: stub });
+      scene.add(caster, new T.Mesh(low, [roof, wall]), new T.LineSegments(new T.EdgesGeometry(low, 25), canopyEdge));
+      continue;
+    }
     const mass = new T.Mesh(geometry, building.roof ? canopy : [roof, wall]);
     mass.castShadow = true;
     mass.receiveShadow = !building.roof;
@@ -362,6 +378,7 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     at.y += lift;
     return screen(at);
   };
+  host.screenAt = (x, y, height) => screen(point(x, y, height));
 
   function pick(event) {
     rect = host.getBoundingClientRect();

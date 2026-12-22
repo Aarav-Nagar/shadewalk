@@ -22,7 +22,7 @@
      "roofHeight": 9,
      "before": 0.7021,
      "best": 0.3139,
-     "both": 0.2447,
+     "both": 0.2483,
      "one": 0.3139
     }
    ],
@@ -40,14 +40,14 @@
    "one": 0.3139,
    "bothCount": 6,
    "oneCount": 6,
-   "candidates": 27,
+   "candidates": 33,
    "sampleCells": 96,
    "footprints": 59,
    "tagged": 16,
    "fromLevels": 24,
    "defaulted": 19,
    "searchCheck": {
-    "candidates": 9,
+    "candidates": 11,
     "trees": 3,
     "search": 0.1733,
     "exact": 0.1733

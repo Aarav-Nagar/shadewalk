@@ -174,7 +174,8 @@ function summary(model, ids) {                          // one sentence and one 
     const at = model.cells.map((c, i) => [c, model.minutes[i]]).filter(([c]) => c.side === side);
     return Math.round(at.reduce((sum, [, m]) => sum + m, 0) / at.length);
   };
-  $('sides').textContent = `With no new trees, the north sidewalk gets ${sunny(0)} minutes of sun a day and the south gets ${sunny(1)}.`;
+  $('sides').textContent = `With no new trees, from ${formatTime(min)} to ${formatTime(max)} the north sidewalk gets ${sunny(0)} minutes of sun and the south gets ${sunny(1)}, if its open canopies are ${block.roofHeight} m high.`;
+  $('plan-title').textContent = showSearch && plans ? 'The search plan' : 'Your planting plan';
   const parts = [1 - model.before, moved, left];
   [...$('walk').children].forEach((part, i) => { part.style.width = `${parts[i] * 100}%`; });
   $('walk').setAttribute('aria-label', `Walking time: ${percent(parts[0])} shade already, ${percent(moved)} shaded by the trees, ${percent(left)} still in sun.`);

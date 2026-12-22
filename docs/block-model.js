@@ -1,6 +1,8 @@
 ﻿import { DEFAULTS, insideOutline, polygonShade, sun, ray, treeShade, value, optimize, evenBoth, evenOneSide } from './engine.js';
 
 export const BIN = 0.5;
+// Tree pits sit kerbward of each mapped path, about 0.75 m in from the kerb on both sides.
+export const PIT_OFFSET = [2, -1.25];
 export const spacingFor = species => Math.max(8, species.crown * 0.8);
 
 function along(points, distance) {
@@ -28,7 +30,7 @@ export function sampleBlock(block) {
       cells.push({ ...along(points, (start + end) / 2), width: end - start, side });
     }
     for (let distance = 7, index = 1; distance <= length - 7; distance += 5, index++) {
-      const p = along(points, distance), offset = side ? -1.25 : 1.25;
+      const p = along(points, distance), offset = PIT_OFFSET[side];
       const x = p.x - p.dy * offset, y = p.y + p.dx * offset;
       if (block.buildings.some(b => (b.roof || (b.base ?? 0) < 1.1) && insideOutline(x, y, b.outline))) continue;
       candidates.push({ id: side * 100 + index, side, distance, x, y, label: `${side ? 'S' : 'N'}${index}` });

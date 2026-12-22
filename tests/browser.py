@@ -1,4 +1,5 @@
 """Run with Playwright installed: python tests/browser.py <screenshot folder>."""
+import base64
 import os
 import pathlib
 import subprocess
@@ -32,10 +33,42 @@ def fits_width(page):
 
 
 def small_text(page):
-    return page.evaluate('''() => [...document.querySelectorAll('body *:not(svg):not(svg *):not(option):not(script)')]
-      .filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+    return page.evaluate('''() => [...document.querySelectorAll('body *:not(svg):not(option):not(script)')]
+      .filter(e => e.getClientRects().length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
         && parseFloat(getComputedStyle(e).fontSize) < 14)
       .map(e => e.tagName + '.' + e.className)''')
+
+
+SHADOW_CHECK = """async ([shot, hour]) => {
+  const { sampleBlock } = await import('./block-model.js');
+  const { sun, ray, polygonShade, treeShade, EYE } = await import('./engine.js');
+  const { species } = await import('./species.js');
+  const block = await (await fetch('./blocks/phoenix-adams.json')).json();
+  const { candidates, cells } = sampleBlock(block);
+  const trees = candidates.filter(c => c.id === 104 || c.id === 111), oak = species[1];
+  const u = ray(90, sun(block.latitude, block.day, hour));
+  const shaded = (x, y) => block.buildings.some(b => polygonShade(x, y, u, b)) ||
+    trees.some(t => treeShade(x, y, t, u, oak.crown, oak.treeHeight));
+  const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + shot)).blob());
+  const canvas = new OffscreenCanvas(image.width, image.height), ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  const host = document.querySelector('#viewport'), box = host.getBoundingClientRect();
+  const result = { sun: 0, shade: 0, wrong: [] };
+  for (const cell of cells.filter(c => c.side === 1)) {
+    for (const off of [0, 1.4]) {                      // the path centre and its building side
+      const x = cell.x, y = cell.y + off, expected = shaded(x, y);
+      if ([[1, 0], [-1, 0], [0, 0.6], [0, -0.6]].some(([dx, dy]) => shaded(x + dx, y + dy) !== expected)) continue;
+      const [sx, sy] = host.screenAt(x, y, EYE), px = Math.round(sx + box.left), py = Math.round(sy + box.top);
+      if (document.elementFromPoint(px, py)?.tagName !== 'CANVAS') continue;
+      const [r, g, b] = ctx.getImageData(px, py, 1, 1).data;
+      if (g > r && g > b) continue;                     // leaves in front of the path
+      const drawn = b > r + 20 ? true : r > b + 20 ? false : null;
+      if (drawn === expected) result[expected ? 'shade' : 'sun']++;
+      else result.wrong.push({ x, y, expected, rgb: [r, g, b] });
+    }
+  }
+  return result;
+}"""
 
 
 try:
@@ -82,6 +115,8 @@ try:
                 page.locator('#undo').click()
             expect(count).to_have_text('2 of 6 trees planted')
 
+            page.goto(url)                        # a fresh page for the revealed screenshot
+            ready(page)
             before = page.locator('#summary').inner_text()
             page.locator('#reveal').click()
             expect(page.locator('#comparison')).to_be_visible()
@@ -149,6 +184,31 @@ try:
                 pdf = page.pdf()
                 assert b'/Count 1' in pdf
             context.close()
+
+        # Every tree pit can be clicked in the home view.
+        for width, height in [(1440, 900), (820, 1100)]:
+            context, page = open_page(width, height, reduced_motion='reduce')
+            page.goto(url + '?plant=')
+            ready(page)
+            page.locator('#block').click()
+            spots = page.locator('#spot option').evaluate_all('list => list.map(o => [Number(o.value), o.textContent])')
+            for spot, label in spots:
+                page.locator('#viewport canvas').click(position=spot_at(page, spot))
+                expect(page.locator('#status')).to_have_text(f'{label.split(",")[0]} is blocked.')
+            context.close()
+
+        # The drawn shadows on the south sidewalk agree with the scorer, read back from the pixels.
+        context, page = open_page(1440, 900, reduced_motion='reduce')
+        for minutes in [600, 825, 990]:
+            page.goto(f'{url}?plant=104,111&overlay=off&time={minutes}')
+            ready(page)
+            page.wait_for_timeout(500)
+            shot = base64.b64encode(page.screenshot()).decode()
+            result = page.evaluate(SHADOW_CHECK, [shot, minutes / 60])
+            assert result['wrong'] == [], result
+            assert result['sun'] >= 3 and result['shade'] >= 3, result
+            print('shadow pixels', minutes, result['sun'], 'sun', result['shade'], 'shade')
+        context.close()
 
         # Normal motion: the day sweeps once, then stays put.
         context, page = open_page(1440, 900)

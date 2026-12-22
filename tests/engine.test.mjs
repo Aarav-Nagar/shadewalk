@@ -144,7 +144,9 @@ test('open canopies stand clear of walkers and no tree spot lies under one', () 
   assert.ok(canopies.length > 0);
   assert.ok(canopies.every(b => b.base > EYE && b.height > b.base));
   for (const spot of sampleBlock(phoenix).candidates)
-    assert.ok(!canopies.some(b => insideOutline(spot.x, spot.y, b.outline)), spot.label);
+    for (const [dx, dy] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]])     // trunk at least 0.6 m clear
+      assert.ok(!canopies.some(b => insideOutline(spot.x + dx, spot.y + dy, b.outline)), spot.label);
+  assert.equal(sampleBlock(phoenix).candidates.filter(c => c.side === 0).length, sampleBlock({ ...phoenix, buildings: [] }).candidates.filter(c => c.side === 0).length);
   // Straight down, a canopy shades; well clear of it sideways, a low ray passes underneath.
   const roof = { outline: [[0, 0], [10, 0], [10, 4], [0, 4]], height: 4, base: 3.7 };
   assert.equal(polygonShade(5, 2, [0, 0, 1], roof), true);
