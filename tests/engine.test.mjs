@@ -50,3 +50,60 @@ test('mirroring the street gives the same answer', () => {
   near(a.before, b.before, 1e-9); near(value(a, optimize(a)), value(b, optimize(b)), 0.002);
 });
 test('bad tree sizes are refused', () => assert.throws(() => build({ crown: 12, treeHeight: 8 })));
+import { readFileSync } from 'node:fs';
+import * as Three from '../docs/vendor/three.module.min.js';
+import { buildingGeometry, crownMesh } from '../docs/scene.js';
+import { buildBlock, comparePlans, exposure, sampleBlock, spacingFor } from '../docs/block-model.js';
+import { polygonShade, fits } from '../docs/engine.js';
+import { species } from '../docs/species.js';
+
+const phoenix = JSON.parse(readFileSync(new URL('../docs/blocks/phoenix-adams.json', import.meta.url)));
+const oak = species[1];
+
+test('a concave building casts from its actual footprint, including overhangs', () => {
+  const outline = [[0, 0], [8, 0], [8, 2], [2, 2], [2, 8], [0, 8]];
+  const b = { outline, height: 9, base: 3 };
+  assert.equal(polygonShade(5, 5, [0, 0, 1], b), false);
+  assert.equal(polygonShade(1, 5, [0, 0, 1], b), true);
+  assert.equal(polygonShade(-4, 5, [1, 0, 1], b), true);
+  assert.equal(polygonShade(-9, 5, [1, 0, 1], b), false);
+  assert.equal(polygonShade(-1, 5, [1, 0, 0.1], b), false);
+});
+
+test('Phoenix scoring rays agree with the real block and crown meshes at chest height', () => {
+  const material = new Three.MeshBasicMaterial({ side: Three.DoubleSide });
+  const buildingMeshes = phoenix.buildings.map(b => new Three.Mesh(buildingGeometry(b), material));
+  const { candidates, cells } = sampleBlock(phoenix);
+  const trees = [candidates[3], candidates.at(-5)];
+  const treeMeshes = trees.map(p => crownMesh(p, oak, material));
+  const caster = new Three.Raycaster();
+  for (const mesh of [...buildingMeshes, ...treeMeshes]) mesh.updateMatrixWorld();
+  for (const hour of [9.25, 12.25, 14.75, 17.25]) {
+    const u = ray(90, sun(phoenix.latitude, phoenix.day, hour));
+    const direction = new Three.Vector3(u[0], u[2], u[1]);
+    for (const p of cells) {
+      caster.set(new Three.Vector3(p.x, EYE, p.y), direction);
+      const message = `at ${hour}, (${p.x}, ${p.y})`;
+      assert.equal(phoenix.buildings.some(b => polygonShade(p.x, p.y, u, b)),
+        caster.intersectObjects(buildingMeshes, false).length > 0, `building ${message}`);
+      assert.equal(trees.some(tree => treeShade(p.x, p.y, tree, u, oak.crown, oak.treeHeight)),
+        caster.intersectObjects(treeMeshes, false).length > 0, `crown ${message}`);
+    }
+  }
+});
+
+test('Phoenix exposure and score use the same samples, while plans respect blocked spots and spacing', () => {
+  const options = { crown: oak.crown, treeHeight: oak.treeHeight, spacing: spacingFor(oak), blocked: [4, 111] };
+  const model = buildBlock(phoenix, options);
+  const plans = comparePlans(model);
+  const chosen = plans.chosen.map(id => model.candidates.find(c => c.id === id));
+  assert.equal(chosen.length, model.options.trees);
+  assert.ok(chosen.every((c, i) => !options.blocked.includes(c.id) && fits(c, chosen.slice(0, i), options.spacing)));
+  const minutes = exposure(model, chosen);
+  const exposureGain = minutes.reduce((sum, current, index) => {
+    const cell = model.cells[index];
+    return sum + (model.minutes[index] - current) * cell.width / model.lengths[cell.side] / 2;
+  }, 0) / ((model.options.to - model.options.from) * 60);
+  near(exposureGain, value(model, chosen), 1e-9);
+  assert.ok(plans.best + 1e-9 >= Math.max(plans.both, plans.one));
+});

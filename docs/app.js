@@ -1,74 +1,259 @@
-import { DEFAULTS, LENGTH, WIDTH, PIT_STEP, WALK, sun, ray, wallShade, treeShade, build, value, optimize, evenBoth, evenOneSide, pits } from './engine.js';
+import { DEFAULTS, fits, value } from './engine.js';
+import { exposure, sampleBlock, spacingFor } from './block-model.js';
+import { makeScene } from './scene.js';
 import { species } from './species.js';
-import results from './results.js';
-const $ = s => document.querySelector(s), form = $('#form'), map = $('#map'), g = map.getContext('2d');
-const pct = x => (100 * x).toFixed(1) + '%', blocked = new Set(), pad = 20, roof = 55, k = 10;   // k: pixels per metre
-const compass = b => ['north', 'north-east', 'east', 'south-east', 'south'][Math.round(b / 45)];
-form.species.innerHTML = species.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); form.species.value = 'willow-oak';
-let model, layouts, shown = 'best', o;
 
-function read() {
-  const f = form.elements, s = species.find(x => x.id === f.species.value), n = name => Number(f[name].value);
-  o = { ...DEFAULTS, trees: n('trees'), bearing: n('bearing'), latitude: n('latitude'), heightA: n('heightA'), heightB: n('heightB'), footA: n('footA') / 100, day: n('day'),
-    crown: s.crown, treeHeight: s.treeHeight, spacing: Math.max(8, Math.ceil(s.crown * 0.8 / PIT_STEP) * PIT_STEP), blocked: [...blocked] };
-  $('#o-trees').value = $('#h-trees').value = o.trees; $('#o-bearing').value = `${compass(o.bearing)}, ${o.bearing}°`; $('#o-latitude').value = o.latitude + '°';
-  $('#o-heightA').value = o.heightA + ' m'; $('#o-heightB').value = o.heightB + ' m'; $('#o-footA').value = Math.round(o.footA * 100) + '%';
-  model = build(o);
-  layouts = { best: ['Shadewalk’s pick', optimize(model)], one: ['Even, on the better side', evenOneSide(model)], both: ['Even, on both sides', evenBoth(model)], none: ['No trees', []] };
-  const top = Math.max(0.001, value(model, layouts.best[1]));
-  $('#layouts').innerHTML = Object.entries(layouts).map(([id, [name, trees]]) => { const v = value(model, trees);
-    return `<label><input type="radio" name="layout" value="${id}" ${id === shown ? 'checked' : ''}><span>${name}</span><span class="track"><span class="bar" style="display:block;width:${100 * v / top}%"></span></span><b>${pct(v)}</b></label>`; }).join('');
-  const best = value(model, layouts.best[1]), one = value(model, layouts.one[1]), both = value(model, layouts.both[1]), placed = layouts.best[1].length;
-  $('#verdict').textContent = placed < o.trees ? `Only ${placed} trees fit at ${o.spacing} m apart.`
-    : `Without trees, walkers are in the sun ${pct(model.before)} of the time. This plan cuts that to ${pct(model.before - best)}. ` +
-      (best < 0.0005 ? 'The buildings already do the shading here.' : best / one < 1.02 ? 'Even spacing on the better side does almost as well.' : best / both < 1.02 ? 'Even spacing on both sides does almost as well.' : `That is ${Math.round(100 * (best / Math.max(one, both) - 1))}% more shade than the best evenly spaced plan.`);
-  draw();
+const $ = id => document.getElementById(id);
+const percent = number => (number * 100).toFixed(1) + '%';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const response = await fetch(new URL('./blocks/phoenix-adams.json', import.meta.url));
+if (!response.ok) {
+  $('status').textContent = 'The street data could not be loaded. Reload the page to try again.';
+  throw Error('Street data could not be loaded.');
 }
-function draw() {
-  const hour = Number($('#hour').value), s = sun(o.latitude, o.day, hour), u = ray(o.bearing, s), trees = layouts[shown][1], top = roof;
-  $('#clock').value = `${Math.floor(hour)}:${String(Math.round(hour % 1 * 60)).padStart(2, '0')}`;
-  g.fillStyle = '#d9cfb9'; g.fillRect(0, 0, map.width, map.height);
-  const X = x => pad + x * k, Y = y => top + y * k;
-  g.fillStyle = '#f3dfae'; g.fillRect(X(0), Y(0), LENGTH * k, WIDTH * k); g.fillStyle = '#dcd6c8'; g.fillRect(X(0), Y(4), LENGTH * k, 12 * k);
-  g.strokeStyle = '#fff'; g.setLineDash([18, 16]); g.lineWidth = 2; g.beginPath(); g.moveTo(X(0), Y(10)); g.lineTo(X(LENGTH), Y(10)); g.stroke(); g.setLineDash([]);
-  g.fillStyle = 'rgba(38,48,66,.5)'; const step = 0.2;
-  for (let y = step / 2; y < WIDTH; y += step) {
-    if (wallShade(y, u, o.heightA, o.heightB)) { g.fillRect(X(0), Y(y - step / 2), LENGTH * k, step * k); continue; }
-    for (const [a, b] of runs(x => trees.some(t => treeShade(x, y, t, u, o.crown, o.treeHeight)), step)) g.fillRect(X(a), Y(y - step / 2), (b - a) * k, step * k);
+const block = await response.json();
+const layout = sampleBlock(block);
+const byId = new Map(layout.candidates.map(p => [p.id, p]));
+const url = new URL(location.href);
+const params = url.searchParams;
+const initialSpecies = species.find(s => s.id === params.get('species')) ?? species[1];
+const budgets = [3, 4, 5, 6, 7, 8, 9];
+const min = DEFAULTS.from * 60, max = DEFAULTS.to * 60;
+const readIds = name => [...new Set((params.get(name) ?? '').split(',').filter(Boolean).map(Number))].filter(id => byId.has(id));
+const state = {
+  species: initialSpecies.id,
+  budget: budgets.includes(Number(params.get('trees'))) ? Number(params.get('trees')) : 6,
+  manual: [],
+  blocked: readIds('blocked'),
+};
+for (const id of params.has('plant') ? readIds('plant') : [104, 111]) {
+  if (state.manual.length < state.budget && !state.blocked.includes(id) && byId.has(id) &&
+      fits(byId.get(id), state.manual.map(id => byId.get(id)), spacingFor(initialSpecies))) state.manual.push(id);
+}
+const history = [];
+let mode = 'plant', showSearch = params.get('view') === 'search', plans, requestId = 0, previousRequest;
+$('overlay').checked = params.get('overlay') !== 'off';
+const models = new Map();
+let time = params.has('time') && Number.isFinite(Number(params.get('time')))
+  ? Math.min(max, Math.max(min, Math.round(Number(params.get('time'))))) : 13 * 60 + 45;
+let playing = false, animation = 0, lastTick = 0;
+const worker = new Worker(new URL('./model-worker.js', import.meta.url), { type: 'module' });
+
+$('street').textContent = block.street;
+$('city').textContent = block.city;
+const date = new Date(Date.UTC(2025, 0, block.day));
+const seasonDate = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(date);
+$('solar-date').textContent = `${seasonDate} · Solar time`;
+$('extent').textContent = block.limits;
+$('extent').href = `https://www.openstreetmap.org/#map=19/${block.latitude}/${block.longitude}`;
+$('scale-max').textContent = `${max - min} min`;
+const counts = { height: 0, levels: 0, default: 0 };
+for (const building of block.buildings) counts[building.heightSource]++;
+const { height: direct, levels, default: defaults } = counts;
+const footprintCount = block.buildings.length;
+const taggedShare = Math.round(direct / footprintCount * 100);
+$('height-info').textContent = `Of ${footprintCount} mapped footprints and building parts, ${direct} (${taggedShare}%) have an explicit height tag. We estimate heights for ${levels} from mapped floor counts at 3 m per floor and use ${block.defaultHeight} m for the other ${defaults}. The sidewalk paths come from OpenStreetMap.`;
+for (const s of species) $('species').add(new Option(s.name, s.id));
+for (const count of budgets) $('budget').add(new Option(count, count));
+for (const p of layout.candidates) $('spot').add(new Option(`${p.label} · ${p.side ? 'South' : 'North'} side`, p.id));
+const scene = makeScene($('viewport'), block, layout, interact, reduced);
+$('viewport').dataset.view = scene.kind;
+$('fallback').hidden = scene.kind === '3d';
+$('zoom-in').onclick = () => scene.zoomBy(1.22);
+$('zoom-out').onclick = () => scene.zoomBy(1 / 1.22);
+$('view-reset').onclick = () => scene.resetView();
+
+function selectedSpecies() { return species.find(s => s.id === state.species); }
+function geometryKey(s) { return JSON.stringify([s.crown, s.treeHeight, block.day]); }
+function requestPlans() {
+  const s = selectedSpecies();
+  const settings = { day: block.day, crown: s.crown, treeHeight: s.treeHeight, spacing: spacingFor(s),
+    trees: state.budget, blocked: state.blocked };
+  const key = JSON.stringify(settings);
+  if (key === previousRequest) return;
+  plans = undefined;
+  worker.postMessage({ id: ++requestId, settings, ...(requestId === 1 && { block }) });
+  previousRequest = key;
+}
+function announce(message) { $('status').textContent = message; }
+worker.onmessage = ({ data }) => {
+  if (data.prepared) models.set(data.geometryKey, data.prepared);
+  if (data.id !== requestId) return;
+  if (data.error) { announce('The shade calculation failed. Reload the page to try again.'); return; }
+  plans = data.plans;
+  update();
+};
+worker.onerror = () => announce('The shade calculation failed. Reload the page to try again.');
+
+function record() {
+  history.push(structuredClone(state));
+  if (history.length > 40) history.shift();
+}
+function interact(id) {
+  const spot = byId.get(id);
+  if (!spot) return;
+  $('spot').value = String(id);
+  if (showSearch) showSearch = false;
+  if (mode === 'block') {
+    record();
+    if (state.blocked.includes(id)) {
+      state.blocked = state.blocked.filter(p => p !== id);
+      announce(`${spot.label} is open again.`);
+    } else {
+      state.blocked.push(id);
+      state.manual = state.manual.filter(p => p !== id);
+      announce(`${spot.label} is blocked.`);
+    }
+  } else if (state.blocked.includes(id)) {
+    announce(`${spot.label} is blocked. Use Block spots to reopen it.`);
+  } else if (state.manual.includes(id)) {
+    record();
+    state.manual = state.manual.filter(p => p !== id);
+    announce(`Tree removed from ${spot.label}.`);
+  } else if (state.manual.length >= state.budget) {
+    announce('Your tree budget is full. Remove a tree or raise the budget.');
+  } else if (!fits(spot, state.manual.map(p => byId.get(p)), spacingFor(selectedSpecies()))) {
+    announce(`Leave at least ${spacingFor(selectedSpecies()).toFixed(1).replace(/\.0$/, '')} m between trees.`);
+  } else {
+    record();
+    state.manual.push(id);
+    announce(`Tree planted at ${spot.label}.`);
   }
-  g.fillStyle = '#8c8069'; g.fillRect(0, 0, map.width, top); g.fillRect(0, Y(WIDTH), map.width, map.height);
-  g.fillStyle = '#fff'; g.font = '600 15px "Segoe UI",sans-serif'; g.textBaseline = 'middle';
-  g.fillText(`Buildings, ${o.heightA} m`, X(0), top / 2); g.fillText(`Buildings, ${o.heightB} m`, X(0), Y(WIDTH) + (map.height - Y(WIDTH)) / 2);
-  for (const p of pits()) { const off = blocked.has(p.id); g.lineWidth = 2; g.strokeStyle = off ? '#a32a1c' : 'rgba(60,60,40,.55)';
-    if (off) { g.beginPath(); g.moveTo(X(p.x) - 5, Y(p.y) - 5); g.lineTo(X(p.x) + 5, Y(p.y) + 5); g.moveTo(X(p.x) + 5, Y(p.y) - 5); g.lineTo(X(p.x) - 5, Y(p.y) + 5); g.stroke(); } else g.strokeRect(X(p.x) - 4, Y(p.y) - 4, 8, 8); }
-  for (const t of trees) { g.beginPath(); g.arc(X(t.x), Y(t.y), o.crown / 2 * k, 0, 7); g.fillStyle = 'rgba(47,107,60,.55)'; g.fill(); g.strokeStyle = '#1f4d2a'; g.lineWidth = 2; g.stroke(); g.beginPath(); g.arc(X(t.x), Y(t.y), 4, 0, 7); g.fillStyle = '#4a3220'; g.fill(); }
-  arrow(map.width - 60, top / 2, -o.bearing * Math.PI / 180, 'N', '#fff'); arrow(map.width - 170, top / 2, Math.atan2(u[1], u[0]), 'Sun', '#ffd77a');
+  update();
 }
-function runs(test, step) { const out = []; let from = null; for (let x = step / 2; x < LENGTH + step; x += step) { const on = x < LENGTH && test(x); if (on && from === null) from = x - step / 2; if (!on && from !== null) { out.push([from, x - step / 2]); from = null; } } return out; }
-function arrow(x, y, a, text, color) { g.save(); g.fillStyle = g.strokeStyle = color; g.fillText(text, x + 24, y); g.translate(x, y); g.rotate(a); g.lineWidth = 3; g.beginPath(); g.moveTo(-15, 0); g.lineTo(10, 0); g.stroke(); g.beginPath(); g.moveTo(17, 0); g.lineTo(6, -7); g.lineTo(6, 7); g.fill(); g.restore(); }
-
-form.addEventListener('input', read); form.addEventListener('submit', e => e.preventDefault()); $('#hour').addEventListener('input', () => { stop(); draw(); });
-$('#layouts').addEventListener('change', e => { shown = e.target.value; draw(); });
-map.addEventListener('click', e => {
-  const r = map.getBoundingClientRect(), x = ((e.clientX - r.left) * map.width / r.width - pad) / k, y = ((e.clientY - r.top) * map.height / r.height - roof) / k;
-  const p = pits().map(p => [Math.hypot(p.x - x, p.y - y), p.id]).sort((a, b) => a[0] - b[0])[0];
-  if (p[0] < 3) { blocked.has(p[1]) ? blocked.delete(p[1]) : blocked.add(p[1]); read(); }
-});
-$('#clear').addEventListener('click', () => { blocked.clear(); read(); });
-let timer = null; const stop = () => { clearInterval(timer); timer = null; $('#play').textContent = 'Play the day'; };
-$('#play').addEventListener('click', () => { if (timer) return stop(); const h = $('#hour'); if (+h.value >= 18) h.value = 9; $('#play').textContent = 'Pause';
-  timer = setInterval(() => { h.value = +h.value + 0.25; draw(); if (+h.value >= 18) stop(); }, 180); });
-
-const q = results.random200, ratios = results.sensitivity.map(s => s.ratio), sc = results.searchCheck;
-$('#found').innerHTML = `
-<p><strong>Plant east–west streets first.</strong> The same trees gave ${Math.min(...ratios).toFixed(1)} to ${Math.max(...ratios).toFixed(1)} times as much shade there as on north–south streets, in all ${ratios.length} settings we tried.</p>
-<p><strong>Then pick the right side.</strong> On ${q.streets} random streets, Shadewalk’s plan gave a median of ${Math.round(100 * q.medianGainOverBoth)}% more shade than splitting trees evenly between both sides.</p>
-<p><strong>Exact spacing matters little.</strong> Even spacing on the better side usually tied with Shadewalk. Our search beat it by more than 10% on only ${q.gainOverOneAbove10pct} of ${q.streets} streets. The better side depends on the street, so check it first.</p>
-<p>In ${sc.cases} small cases, the search found the same score as trying every possible layout in ${sc.same}.</p>`;
-const c = results.bearings, x = i => 50 + i * 48, y = v => 220 - v * 500;
-$('#chart').innerHTML = [0, .1, .2, .3, .4].map(v => `<line x1="40" x2="620" y1="${y(v)}" y2="${y(v)}" stroke="#cfc7b4"/><text x="34" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join('') +
-  c.map((b, i) => `<rect x="${x(i)}" y="${y(b.best)}" width="34" height="${220 - y(b.best)}" fill="${b.bearing > 70 && b.bearing < 110 ? '#2f6b3c' : '#9db88f'}"/><text x="${x(i) + 17}" y="238" text-anchor="middle">${b.bearing}°</text>`).join('') +
-  `<text x="${x(0) + 17}" y="258" text-anchor="middle">north–south</text><text x="${x(6) + 17}" y="258" text-anchor="middle">east–west</text>`;
-$('#tables').innerHTML = `<details><summary>All ${ratios.length} settings</summary><div class="scroll"><table><tr><th>Changed</th><th>To</th><th class="n">East–west</th><th class="n">North–south</th><th class="n">Ratio</th></tr>${results.sensitivity.map(s => `<tr><td>${s.name}</td><td>${s.label}</td><td class="n">${pct(s.eastWest)}</td><td class="n">${pct(s.northSouth)}</td><td class="n">${s.ratio.toFixed(1)}</td></tr>`).join('')}</table></div></details>`;
-$('#species').innerHTML = `<tr><th>Tree</th><th class="n">Height used</th><th class="n">Crown used</th><th>Published range</th></tr>` + species.map(s => `<tr><td>${s.name}, <i>${s.latin}</i></td><td class="n">${s.treeHeight} m</td><td class="n">${s.crown} m</td><td><a href="${s.source}">${s.range}</a></td></tr>`).join('');
-read();
+function comparison(manualScore) {
+  const visible = showSearch && Boolean(plans);
+  $('comparison').hidden = !visible;
+  $('reveal').disabled = !plans;
+  $('reveal').textContent = !plans ? 'Calculating shade…' : visible ? 'Back to your plan' : 'Reveal the search plan';
+  $('reveal').setAttribute('aria-expanded', String(visible));
+  if (!visible) return;
+  $('my-result').textContent = percent(manualScore);
+  $('best-result').textContent = percent(plans.best);
+  $('both-result').textContent = percent(plans.both);
+  $('one-result').textContent = percent(plans.one);
+  const text = [];
+  if (state.manual.length !== plans.chosen.length) text.push(`Your plan uses ${state.manual.length} trees. The search plan uses ${plans.chosen.length}.`);
+  if (plans.bothCount !== plans.chosen.length || plans.oneCount !== plans.chosen.length) text.push(
+    `With these spacing and blocking rules, the both-sides plan uses ${plans.bothCount} trees and the better-side plan uses ${plans.oneCount}.`);
+  const tied = [plans.one, plans.both].some(n => percent(n) === percent(plans.best));
+  if (tied) text.push('An even-spacing plan ties the search at the precision shown.');
+  if (!text.length) text.push('The map now shows the search plan.');
+  $('comparison-note').textContent = text.join(' ');
+}
+function update() {
+  requestPlans();
+  const s = selectedSpecies(), model = models.get(geometryKey(s));
+  const active = showSearch && plans ? plans.chosen : state.manual;
+  const chosen = ids => model.candidates.filter(p => ids.includes(p.id));
+  const minutes = model && exposure(model, chosen(active));
+  scene.update({ species: s, active, search: showSearch, overlay: $('overlay').checked, minutes, maxMinutes: max - min,
+    status: id => state.blocked.includes(id) ? 'blocked' : active.includes(id) ? showSearch ? 'search' : 'planted' : 'open' });
+  $('count').textContent = `${state.manual.length} of ${state.budget} trees`;
+  $('score').textContent = model ? percent(value(model, chosen(state.manual))) : '—';
+  $('before').textContent = model ? percent(model.before) : '—';
+  $('after').textContent = model ? percent(Math.max(0, model.before - value(model, chosen(state.manual)))) : '—';
+  $('species').value = state.species;
+  $('budget').value = state.budget;
+  $('plant').setAttribute('aria-pressed', String(mode === 'plant'));
+  $('block').setAttribute('aria-pressed', String(mode === 'block'));
+  $('apply-spot').textContent = mode === 'plant' ? 'Plant' : 'Toggle';
+  $('undo').disabled = history.length === 0;
+  $('reset').disabled = state.manual.length === 0 && state.blocked.length === 0;
+  comparison(model ? value(model, chosen(state.manual)) : 0);
+}
+$('plant').onclick = () => { mode = 'plant'; showSearch = false; announce('Select a spot to add or remove a tree.'); update(); };
+$('block').onclick = () => { mode = 'block'; showSearch = false; announce('Select a spot to block or reopen it.'); update(); };
+$('apply-spot').onclick = () => interact(Number($('spot').value));
+$('overlay').onchange = update;
+$('species').onchange = () => {
+  record();
+  state.species = $('species').value;
+  const kept = [];
+  for (const id of state.manual) if (fits(byId.get(id), kept.map(p => byId.get(p)), spacingFor(selectedSpecies()))) kept.push(id);
+  if (kept.length < state.manual.length) announce('Removed trees too close together for the new species.');
+  state.manual = kept;
+  update();
+};
+$('budget').onchange = () => {
+  record();
+  state.budget = Number($('budget').value);
+  if (state.manual.length > state.budget) announce('Removed the most recently placed trees to fit the budget.');
+  state.manual = state.manual.slice(0, state.budget);
+  update();
+};
+$('undo').onclick = () => { Object.assign(state, history.pop()); showSearch = false; announce('Undid the last change.'); update(); };
+$('reset').onclick = () => { record(); state.manual = []; state.blocked = []; showSearch = false; announce('Cleared trees and blocked spots.'); update(); };
+$('reveal').onclick = () => { showSearch = !showSearch; update(); };
+const formatTime = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+Object.assign($('hour'), { min, max, step: 1, value: time });
+$('early').textContent = formatTime(min);
+$('late').textContent = formatTime(max);
+function setTime() {
+  const rounded = Math.round(time);
+  $('hour').value = rounded;
+  $('hour').setAttribute('aria-valuetext', `${formatTime(rounded)} solar time`);
+  $('clock').textContent = formatTime(rounded);
+  scene.setTime(time / 60);
+}
+function tick(now) {
+  if (!playing) return;
+  if (lastTick && now - lastTick < 33) { animation = requestAnimationFrame(tick); return; }
+  if (lastTick) time += Math.min(now - lastTick, 85) * 0.017;
+  if (time > max) time = min;
+  lastTick = now;
+  setTime();
+  animation = requestAnimationFrame(tick);
+}
+function play(enabled) {
+  playing = enabled;
+  cancelAnimationFrame(animation);
+  lastTick = 0;
+  $('play').textContent = enabled ? '❚❚' : '▶';
+  $('play').setAttribute('aria-label', enabled ? 'Pause day' : 'Play day');
+  if (enabled) animation = requestAnimationFrame(tick);
+}
+$('play').onclick = () => play(!playing);
+$('hour').oninput = () => { play(false); time = Number($('hour').value); setTime(); };
+function shareUrl() {
+  const link = new URL(location.pathname, location.href);
+  for (const [key, item] of Object.entries({ species: state.species, trees: state.budget, plant: state.manual.join(','),
+    blocked: state.blocked.join(','), time: Math.round(time),
+    ...(showSearch && { view: 'search' }), ...(!$('overlay').checked && { overlay: 'off' }) })) link.searchParams.set(key, item);
+  return link;
+}
+$('share').onclick = async () => {
+  const link = shareUrl().href;
+  try {
+    await navigator.clipboard.writeText(link);
+    announce('Plan link copied.');
+  } catch {
+    window.prompt('Copy this link to share your planting plan.', link);
+  }
+};
+$('print').onclick = () => {
+  const s = selectedSpecies(), model = models.get(geometryKey(s));
+  const ids = showSearch && plans ? plans.chosen : state.manual;
+  const score = model && value(model, model.candidates.filter(p => ids.includes(p.id)));
+  const section = $('print-plan');
+  section.replaceChildren();
+  const line = (tag, str) => { const node = document.createElement(tag); node.textContent = str; section.append(node); };
+  line('h1', `Shadewalk · ${showSearch && plans ? 'Search plan' : 'Planting plan'}`);
+  line('p', `${block.street}, ${block.city} · ${block.limits}`);
+  line('p', `Modeled on ${seasonDate}, ${formatTime(min)}–${formatTime(max)} solar time.`);
+  line('h2', 'Planting spots');
+  line('p', `${ids.length} of ${state.budget} trees · ${s.name}`);
+  for (const spot of ids.map(id => byId.get(id)).sort((a, b) => a.id - b.id)) {
+    line('p', `${spot.label} · ${spot.side ? 'South' : 'North'} sidewalk, about ${Math.round(spot.distance)} m from the west end of the mapped sidewalk.`);
+  }
+  line('h2', 'Result');
+  line('p', model ? `${percent(score)} of modeled walking time moves from sun to shade.` : 'The shade result is still calculating.');
+  line('h2', 'Limits');
+  line('p', 'Solid mature crowns, flat ground and equal traffic on both sides. The spots have not been surveyed. Existing trees, pipes, wires and soil are excluded.');
+  line('p', $('height-info').textContent);
+  line('p', '© OpenStreetMap contributors · openstreetmap.org/copyright');
+  window.print();
+};
+setTime();
+update();
+if (!reduced && !params.has('time')) play(true);

@@ -1,56 +1,75 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shadewalk: where should the street trees go?</title>
-<meta name="description" content="Choose where a few street trees will shade the most people walking.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23efe6d2'/><circle cx='8' cy='8' r='5.5' fill='%23356b3f'/></svg>">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f3e8">
+  <meta name="description" content="Place street trees on a real Phoenix block and see how much sidewalk shade your plan adds.">
+  <title>Shadewalk | Where should the shade go?</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
 </head>
 <body>
-<header><p class="brand">Shadewalk</p><nav><a href="#findings">Findings</a> <a href="#model">Model</a> <a href="https://github.com/Aarav-Nagar/shadewalk">Code</a></nav></header>
-<main>
-<section class="intro"><h1>You can afford <output id="h-trees">6</output> trees. Where should they go?</h1>
-<p>Shadewalk follows the summer sun across a street and picks the spots that shade the most people walking.</p></section>
-
-<section class="stage" aria-label="Street map">
-  <div class="scroll"><canvas id="map" width="1240" height="330" role="img" aria-label="Street seen from above, with tree and building shadows"></canvas></div>
-  <div class="time"><label for="hour">Time of day</label><input id="hour" type="range" min="9" max="18" step="0.25" value="14"><output id="clock"></output><button id="play" type="button">Play the day</button></div>
-  <p class="hint">Click a planting spot to block it, for a driveway or a hydrant. Click again to reopen it. <button id="clear" type="button" class="link">Reopen all</button></p>
-</section>
-
-<section class="answer" aria-live="polite">
-  <fieldset><legend>Layout on the map</legend><div id="layouts"></div></fieldset>
-  <p id="verdict"></p>
-</section>
-
-<section class="controls"><h2>Your street</h2><form id="form">
-  <label>Trees <output id="o-trees"></output><input name="trees" type="range" min="1" max="9" value="6"></label>
-  <label>Tree <select name="species"></select></label>
-  <label>Street runs towards <output id="o-bearing"></output><input name="bearing" type="range" min="0" max="175" step="5" value="90"></label>
-  <label>Latitude <output id="o-latitude"></output><input name="latitude" type="range" min="25" max="50" step="0.25" value="33.75"></label>
-  <label>Buildings, top side <output id="o-heightA"></output><input name="heightA" type="range" min="0" max="24" value="8"></label>
-  <label>Buildings, bottom side <output id="o-heightB"></output><input name="heightB" type="range" min="0" max="24" value="8"></label>
-  <label>Walkers on the top side <output id="o-footA"></output><input name="footA" type="range" min="0" max="100" step="5" value="50"></label>
-  <label>Date <select name="day"><option value="172">June 21</option><option value="196" selected>July 15</option><option value="243">August 31</option></select></label>
-</form></section>
-
-<section id="findings"><h2>What we found</h2><div id="found"></div>
-<figure><svg id="chart" viewBox="0 0 640 270" role="img" aria-label="Shade gained by street direction"></svg><figcaption>Share of walking time moved from sun to shade by six mature willow oaks, by street direction. Latitude 33.75°, July 15, 8 m buildings.</figcaption></figure>
-<div id="tables"></div></section>
-
-<section id="model"><h2>How the model works</h2>
-<p><strong>Sun.</strong> The sun's position comes from latitude, date and solar time. It is checked against known noon heights.</p>
-<p><strong>Shade.</strong> Buildings are continuous walls. Each crown is a sphere. A walker at chest height is shaded when the line to the sun hits either one.</p>
-<p><strong>Score.</strong> We check both sidewalks every 2 m and every half hour from 9:00 to 18:00. The score is the share of walking time that trees move from sun to shade.</p>
-<p><strong>Search.</strong> It adds the best tree each time, then swaps trees until no swap helps.</p>
-<h3>Limits</h3><ul>
-<li>Streets are made up: 120 m long and 20 m wide. No real street or temperature was measured.</li>
-<li>Crowns are solid spheres. Real leaves let some light through, and real trees are pruned near walls.</li>
-<li>Walkers are spread evenly through the day. Clouds, soil, pipes, wires and tree survival are left out.</li>
-<li>Tree sizes are single values picked from inside a published range. Real trees vary.</li></ul>
-<h3>Tree sizes used</h3><div class="scroll"><table id="species"></table></div></section>
-</main>
-<footer><p>Built December 22, 2026. Claude Code wrote the code, tests and text at Aarav Nagar's request. MIT licence.</p></footer>
-<script type="module" src="app.js"></script>
-</body></html>
+  <main>
+    <header class="masthead">
+      <a class="wordmark" href="./"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M5 19h16M13 19V9M6 13c0-5 3-8 7-8s7 3 7 8H6Z"/></svg>Shadewalk</a>
+      <nav aria-label="Page"><a href="#method">How it works</a></nav>
+    </header>
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">Where should the shade go?</h1>
+      <p>Plant trees on a real Phoenix block. See how much of the walk you can move into shade.</p>
+    </section>
+    <section class="workspace" aria-label="Street tree challenge">
+      <figure class="map">
+        <div id="viewport">
+          <div class="location"><strong id="street">East Adams Street</strong><span id="city">Phoenix, Arizona</span></div>
+          <div class="compass" aria-hidden="true"><svg viewBox="0 0 22 25"><path d="M11 3 18 19l-7-4-7 4z"/></svg><span>N</span></div>
+          <div class="map-buttons" aria-label="Map controls"><button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="zoom-out" aria-label="Zoom out">−</button><button type="button" id="view-reset" aria-label="Reset view" title="Reset view">↺</button></div>
+          <div class="legend"><div><label><input type="checkbox" id="overlay" checked> Sidewalk sun</label></div><div class="scale" aria-hidden="true"></div><div class="scale-labels"><span>0 min</span><span id="scale-max"></span></div></div>
+          <p id="fallback" class="fallback" hidden>Flat map · 3D is unavailable</p>
+          <noscript><p class="fallback">Enable JavaScript to place trees and calculate shade.</p></noscript>
+        </div>
+        <div class="time">
+          <button type="button" id="play" aria-label="Play day">▶</button>
+          <div class="timeline">
+            <div class="timeline-label"><label for="hour" id="solar-date">Solar time</label><output id="clock" for="hour"></output></div>
+            <input type="range" id="hour" aria-label="Time of day">
+            <div class="time-ends"><span id="early"></span><span id="late"></span></div>
+          </div>
+        </div>
+        <figcaption><a id="extent"></a><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></figcaption>
+      </figure>
+      <aside class="plan" aria-labelledby="plan-title">
+        <div class="plan-head"><h2 id="plan-title">Your planting plan</h2><p id="count"></p></div>
+        <div class="score"><output id="score" aria-label="Walking time moved into shade">—</output><span>of walking time moved into shade</span></div>
+        <dl class="score-context"><div><dt>In sun before planting</dt><dd id="before">—</dd></div><div><dt>In sun with your trees</dt><dd id="after">—</dd></div></dl>
+        <div class="settings">
+          <label>Tree species<select id="species"></select></label>
+          <label>Tree budget<select id="budget"></select></label>
+        </div>
+        <div class="tools" role="group" aria-label="Map click action"><button type="button" id="plant" aria-pressed="true">Plant trees</button><button type="button" id="block" aria-pressed="false">Block spots</button></div>
+        <div class="spot-control"><select id="spot" aria-label="Planting spot"></select><button type="button" id="apply-spot">Plant</button></div>
+        <p id="status" role="status">Select a circle on the map or choose a spot above.</p>
+        <div class="actions"><button type="button" id="undo">Undo</button><button type="button" id="reset">Reset</button></div>
+        <button type="button" id="reveal" class="primary" aria-expanded="false" aria-controls="comparison">Reveal the search plan</button>
+        <div id="comparison" hidden>
+          <h3>Walking time moved into shade</h3>
+          <dl class="comparisons"><div><dt>Your plan</dt><dd id="my-result"></dd></div><div><dt>Search plan</dt><dd id="best-result"></dd></div><div><dt>Even on both sides</dt><dd id="both-result"></dd></div><div><dt>Even on the better side</dt><dd id="one-result"></dd></div></dl>
+          <p id="comparison-note"></p>
+        </div>
+        <div class="exports"><button type="button" id="share">Copy link</button><button type="button" id="print">Print plan</button></div>
+      </aside>
+    </section>
+    <section id="method" class="method" aria-labelledby="method-title">
+      <h2 id="method-title">How we count shade</h2>
+      <div>
+        <p>The sidewalk colors show total minutes in direct sun across the modeled day. The moving shadows show one moment on the ground. We sample both mapped sidewalks at chest height and give each side equal foot traffic. Solar noon is when the sun is highest, so the time shown can differ from your clock.</p>
+        <p id="height-info"></p>
+        <p>Each crown is a solid sphere at mature size. The ground is flat. Planting spots are estimated and have not been surveyed. The model leaves out pipes, wires, soil, existing trees and changes in pedestrian traffic. Check each site before planting.</p>
+        <p>The search adds the best available tree and tries swaps to improve the plan. We also check two even-spacing plans. It can tie either one. See the <a href="https://github.com/Aarav-Nagar/shadewalk">model and evaluation</a>.</p>
+      </div>
+    </section>
+    <section id="print-plan" aria-label="Printable plan"></section>
+  </main>
+</body>
+</html>

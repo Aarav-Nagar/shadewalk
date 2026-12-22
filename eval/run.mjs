@@ -1,7 +1,8 @@
 // Compares placement rules over many made-up streets. Writes eval/results.json. Takes under a minute.
-import { writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { build, value, optimize, exact, evenBoth, evenOneSide, pits } from '../docs/engine.js';
 import { species } from '../docs/species.js';
+import { buildBlock, comparePlans, spacingFor } from '../docs/block-model.js';
 let state = 20261222; const rng = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 2 ** 32; };
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length, r4 = x => +x.toFixed(4), med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
 const size = s => ({ crown: s.crown, treeHeight: s.treeHeight, spacing: Math.max(8, Math.ceil(s.crown * 0.8 / 4) * 4) });
@@ -43,7 +44,26 @@ const sensitivity = [
 const young = { crown: oak.crown / 2, treeHeight: oak.treeHeight / 2 }, grown = optimize(build(base)), small = build({ ...base, ...young }), bestSmall = optimize(small);
 const youth = { matureLayoutWhenSmall: r4(value(small, small.candidates.filter(c => grown.some(g => g.id === c.id)))), bestWhenSmall: r4(value(small, bestSmall)), smallLayoutWhenMature: 0, bestWhenMature: r4(value(build(base), grown)) };
 { const m = build(base); youth.smallLayoutWhenMature = r4(value(m, m.candidates.filter(c => bestSmall.some(g => g.id === c.id)))); }
-const results = { random200, searchCheck: { cases, same, worstShortfall: r4(worst) }, bearings, sensitivity, youth };
+const blockDir = new URL('../docs/blocks/', import.meta.url);
+const realBlocks = readdirSync(blockDir).filter(name => name.endsWith('.json')).sort().map(name => {
+  const block = JSON.parse(readFileSync(new URL(name, blockDir)));
+  const model = buildBlock(block, { ...oak, spacing: spacingFor(species[1]) });
+  const result = comparePlans(model);
+  const { candidates, cells } = model;
+  const tagged = block.buildings.filter(building => building.heightSource === 'height').length;
+  const fromLevels = block.buildings.filter(building => building.heightSource === 'levels').length;
+  const small = { ...model, candidates: candidates.filter((_, index) => index % 3 === 0),
+    options: { ...model.options, trees: 3 } };
+  const searchCheck = { candidates: small.candidates.length, trees: small.options.trees,
+    search: r4(comparePlans(small).best), exact: r4(value(small, exact(small))) };
+  return { id: block.id, before: r4(model.before), ...result, best: r4(result.best), both: r4(result.both),
+    one: r4(result.one), candidates: candidates.length, sampleCells: cells.length,
+    footprints: block.buildings.length, tagged, fromLevels, defaulted: block.buildings.length - tagged - fromLevels,
+    searchCheck };
+});
+const results = { realBlocks, random200, searchCheck: { cases, same, worstShortfall: r4(worst) }, bearings, sensitivity, youth };
 writeFileSync(new URL('./results.json', import.meta.url), JSON.stringify(results, null, 1) + '\n');
 writeFileSync(new URL('../docs/results.js', import.meta.url), 'export default ' + JSON.stringify(results) + ';\n');
 console.log(JSON.stringify({ random200, searchCheck: results.searchCheck, youth }, null, 1)); console.table(bearings); console.table(sensitivity);
+
+console.table(realBlocks.map(({ chosen, searchCheck, ...rest }) => rest));

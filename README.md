@@ -2,9 +2,9 @@
 
 Shadewalk picks the planting spots where a few street trees will shade the most people walking.
 
-**[Open the page](https://aarav-nagar.github.io/shadewalk/)**
+**[Original release](https://aarav-nagar.github.io/shadewalk/)**
 
-![Shadewalk showing six trees on a street seen from above](docs/screenshot.png)
+The v2 checkpoint models East Adams Street in Phoenix, between Central Avenue and 1st Street. Place or block a tree directly on the map or use the planting spot menu. The search compares your layout with even spacing on both sides and on the better side. The copy link restores species, budget, time, planted trees, blocked spots and the selected comparison view. The print button uses the plan currently displayed.
 
 ## The problem
 
@@ -14,7 +14,17 @@ A town has money for a few trees and a street with many possible spots. A badly 
 - **Goal:** move the largest share of walking time from sun to shade.
 - **Limits:** a fixed number of trees, a minimum gap between trees, and blocked spots such as driveways.
 
-## The model
+## Phoenix block
+
+The static [Phoenix snapshot](docs/blocks/phoenix-adams.json) contains mapped building ways, building parts, road lines and two sidewalk paths. Regenerate it with `node scripts/fetch-blocks.mjs`. The script requests Overpass first and uses the OpenStreetMap map API as a fallback. The snapshot records the responding endpoint, data timestamp and height source per footprint. [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) provide the map data under the Open Database License.
+
+Explicit height tags take precedence. An available building floor count is multiplied by 3 m. Footprints missing both tags use 9 m. Road widths are taken from mapped tags where available and estimated by road class otherwise. Facade lines are illustrative. The input uses way footprints and parts and uses simplified roofs and omits multipolygon relations and buildings outside the snapshot.
+
+We sample each sidewalk in roughly 2 m sections. The colors count direct sun from 09:00 to 18:00 in half-hour bins, using the sun's position at the middle of each bin. Each sample is evaluated at 1.1 m above the ground. The moving ground shadows and the scorer use the same building prisms, crown spheres and sun direction. The tests compare rays against the actual rendered meshes at the scoring height. The scorer uses mathematical spheres, while the renderer uses a finely tessellated sphere. Tree trunks and facade graphics do not cast scored shadows.
+
+For the Phoenix results, see the `realBlocks` entries in [the evaluation output](eval/results.json). The worker computes the results shown during play. The walk is assumed to have equal foot traffic on each side. A city would need to survey each spot, check planting conditions and measure local use and shade before making a real planting decision.
+
+## Straight-street reference model
 
 1. The sun's position comes from latitude, date and solar time, using Cooper's formula for the sun's declination.
 2. Buildings are continuous walls. Each tree crown is a sphere at the top of the tree.
@@ -24,7 +34,7 @@ A town has money for a few trees and a street with many possible spots. A badly 
 
 The street is 120 m long and 20 m wide, with 30 planting spots on each side.
 
-## Results
+## Straight-street results
 
 All numbers come from `npm run eval`, which writes [`eval/results.json`](eval/results.json).
 
@@ -57,7 +67,7 @@ The better side changes. On an east–west street at 40° or 47° latitude, all 
 
 ## Limits
 
-- The streets are made up. No real street, temperature or walker count was measured.
+- The reference streets are made up. The Phoenix scenario uses mapped geometry. Neither model has local measurements of shade, temperature or walker counts.
 - Crowns are solid spheres. Real leaves let some light through, and trees near walls get pruned.
 - Walkers are spread evenly through the day.
 - Clouds, soil, pipes, wires, cost and tree survival are left out.
@@ -71,11 +81,11 @@ You need Node 22 or newer. There are no packages to install.
 
 ```
 npm start        # http://localhost:4174
-npm test         # 11 checks on the sun, shade and search code
-npm run eval     # rebuilds every number above, in a few seconds
+npm test         # Engine checks, including mesh agreement on the Phoenix block
+npm run eval     # Rebuilds the reference and real-block evaluations
 ```
 
-`tests/browser.py` checks the page at three screen widths. It needs Python and Playwright.
+`python tests/browser.py <screenshot folder>` checks the page at three widths on port 4191. It needs Python, Playwright and Chromium. The Three.js distribution and two open fonts are bundled in [docs/vendor](docs/vendor) with their licenses.
 
 ## Sources
 
@@ -85,4 +95,6 @@ Tree size ranges come from NC State Extension: [crapemyrtle](https://plants.ces.
 
 Claude Code, an AI coding tool, wrote the code, tests and text on December 22, 2026, at Aarav Nagar's request. The checks were the unit tests, the browser test and the comparison with every possible layout. No person has reviewed the model independently.
 
-MIT licence.
+Codex implemented the v2 Phoenix checkpoint.
+
+MIT licence for the project code.
