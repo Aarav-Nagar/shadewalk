@@ -216,7 +216,7 @@ function why(manualScore) {
   const spots = ids => model.candidates.filter(c => ids.includes(c.id));
   const top = biggestAddition(model, spots(state.manual), spots(added));
   if (!top) return '';
-  return `The biggest difference is ${byId.get(top.id).label}, which shades the ${street.sides[top.side]} sidewalk most around ${clock(top.hour)}, on path that gets ${top.sunMinutes} minutes of sun a day.`;
+  return `The biggest difference is ${byId.get(top.id).label}, which shades the ${street.sides[top.side]} sidewalk most around ${clock(top.hour)}, on a stretch that gets ${top.sunMinutes} minutes of sun a day.`;
 }
 const trees = n => `${n} ${n === 1 ? 'tree' : 'trees'}`;
 function summary(model, ids) {                          // one sentence and one bar: the whole walk, sun and shade
