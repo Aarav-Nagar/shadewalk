@@ -190,7 +190,12 @@ function comparison(manualScore) {
   const ties = [['even spacing on the better side', plans.one], ['even spacing on both sides', plans.both]]
     .filter(([, score]) => !plans.substituted && percent(score) === percent(plans.best)).map(([name]) => name);
   if (ties.length) text.push(`A tie: ${ties.join(' and ')} does as well as the search here.`);
-  if (state.manual.length !== plans.chosen.length) text.push(`Your plan uses ${trees(state.manual.length)}. The ${shownName()} uses ${plans.chosen.length}.`);
+  if (state.manual.length < plans.chosen.length) {
+    const gap = plans.chosen.length - state.manual.length;
+    text.push(`Not a level comparison: you planted ${trees(state.manual.length)} (${percent(manualScore / Math.max(1, state.manual.length))} per tree vs ${percent(plans.best / Math.max(1, plans.chosen.length))} per tree). Plant ${trees(gap)} more for an equal ${plans.chosen.length}-tree match.`);
+  } else if (state.manual.length !== plans.chosen.length) {
+    text.push(`Your plan uses ${trees(state.manual.length)}. The ${shownName()} uses ${plans.chosen.length}.`);
+  }
   if (plans.bothCount !== plans.chosen.length || plans.oneCount !== plans.chosen.length) text.push(
     `With this spacing and blocking, the both-sides plan fits ${plans.bothCount} trees and the better-side plan fits ${plans.oneCount}.`);
   if (plans.substituted) text.unshift(`Spacing ${plans.substituted.replace('even ', 'trees evenly ')} beats the search here, so the map shows that simple plan.`);
@@ -284,6 +289,9 @@ $('reveal').onclick = () => {
   showSearch = !revealed || !showSearch;
   revealed = true;
   update();
+  if (showSearch && matchMedia('(max-width: 1099px)').matches) {
+    $('viewport').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+  }
 };
 const formatTime = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 Object.assign($('hour'), { min, max, step: 1, value: time });
