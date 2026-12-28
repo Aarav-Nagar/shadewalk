@@ -31,6 +31,7 @@
           <button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg></button>
           <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
           <button type="button" id="view-reset" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.2 6.5A6 6 0 1 1 4 11M5 2.5v4.3h4.3"/></svg></button>
+          <button type="button" id="view-wide" aria-label="Focus 3D view" aria-pressed="false" title="Focus 3D view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button>
         </div>
         <div class="time">
           <button type="button" id="play" aria-label="Play day">
@@ -66,7 +67,7 @@
         <div class="spot-control"><select id="spot" name="spot" aria-label="Planting spot"></select><button type="button" id="apply-spot">Plant</button></div>
         <p id="status" role="status">Tap a tree pit on the map or choose one above.</p>
         <div class="links"><button type="button" id="undo">Undo</button><button type="button" id="reset">Reset</button><button type="button" id="share">Copy link</button><button type="button" id="print">Print plan</button></div>
-        <button type="button" id="reveal" class="primary" aria-expanded="false" aria-controls="comparison">Reveal the search plan</button>
+        <button type="button" id="reveal" class="primary" disabled aria-expanded="false" aria-controls="comparison">Calculating shade…</button>
         <div id="comparison" hidden>
           <p id="why" aria-live="polite"></p>
           <h3>Walking time each plan moves into shade</h3>
@@ -91,7 +92,7 @@
     </section>
     <section id="method" class="method" aria-labelledby="method-title">
       <h2 id="method-title">How we count shade</h2>
-      <p>We pick which open planting spots get a tree, within a tree budget, with a minimum gap between trees, to move as much walking time as possible from sun to shade. The stripe along each sidewalk shows total minutes in direct sun across the modeled day. The moving shadows show one moment. We check both mapped sidewalks at chest height, 1.1 m, and give each side equal foot traffic. The sidewalks are drawn at that height; shadows on the road and lots are drawn at ground level. Times are solar, so noon is when the sun is highest and your clock may differ.</p>
+      <p>We pick which open planting spots get a tree, within a tree budget, with a minimum gap between trees, to move as much walking time as possible from sun to shade. The stripe along each sidewalk shows total minutes in direct sun across the modeled day. The moving shadows show one moment. We check both mapped sidewalks at chest height, 1.1 m, and give each side equal foot traffic. The sidewalks are drawn at that height; shadows on the road and lots are drawn at ground level. Building outlines and heights come from the map data; windows, wall colors and rooftop units are only for looks. Times are solar, so noon is when the sun is highest and your clock may differ.</p>
       <p id="height-info"></p>
       <p id="canopy-info"></p>
       <p id="cut-info"></p>

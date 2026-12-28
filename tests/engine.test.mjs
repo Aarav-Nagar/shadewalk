@@ -120,8 +120,11 @@ test('each drawn tree stays close to its scored sphere, and only that sphere cas
       if (!part.isMesh) return;
       assert.equal(part.castShadow, false);
       const corners = part.geometry.getAttribute('position');
-      for (let i = 0; i < corners.count; i++) {
-        const v = new Three.Vector3().fromBufferAttribute(corners, i).applyMatrix4(part.matrixWorld).sub(centre);
+      const copies = part.isInstancedMesh ? part.count : 1, place = new Three.Matrix4();
+      for (let n = 0; n < copies * corners.count; n++) {
+        const v = new Three.Vector3().fromBufferAttribute(corners, n % corners.count);
+        if (part.isInstancedMesh) { part.getMatrixAt(Math.floor(n / corners.count), place); v.applyMatrix4(place); }
+        v.applyMatrix4(part.matrixWorld).sub(centre);
         far = Math.max(far, v.length() / radius);
         v.toArray().forEach((n, axis) => {
           reach[axis] = Math.max(reach[axis], n / radius);

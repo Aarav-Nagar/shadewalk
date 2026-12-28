@@ -59,7 +59,12 @@ h1,h2,h3{text-wrap:balance}
 
 /* Drafting vellum plaques framed in ink and brass over the isometric block. */
 .workspace{position:relative;border-bottom:2px solid var(--ink)}
-.stage{position:relative;height:100vh;height:100svh;min-height:760px;overflow:hidden;background:#eef3fb}
+.stage{position:relative;height:100vh;height:100svh;min-height:760px;overflow:hidden;background:#f5eedb}
+.stage.wide3d .intro{opacity:0;visibility:hidden;transform:scale(.96)}
+@media(min-width:1100px){.stage.wide3d~.plan{opacity:0;visibility:hidden;transform:scale(.96)}}
+.stage.wide3d .map-buttons{right:20px}
+.stage.wide3d .time{right:20px}
+.intro,.plan{transition:opacity .2s ease,transform .2s ease,visibility .2s}
 #viewport{position:absolute;inset:0;isolation:isolate}
 #viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair}
 #viewport canvas:focus-visible{outline-offset:-5px}
@@ -68,16 +73,16 @@ h1,h2,h3{text-wrap:balance}
  background:var(--paper);
  border:2px solid var(--ink);
  border-radius:4px;
- box-shadow:inset 0 0 0 2px var(--paper),inset 0 0 0 3.5px rgb(185 136 60/.58),3px 3px 0 rgb(29 27 66/.28);
+ box-shadow:0 10px 26px rgb(29 27 66/.22);
 }
 
-.intro{position:absolute;left:20px;top:20px;max-width:348px;pointer-events:none;z-index:2;padding:11px 15px}
+.intro{position:absolute;left:16px;top:14px;max-width:308px;pointer-events:none;z-index:2;padding:10px 14px}
 .intro>*{pointer-events:auto}
-h1{font-weight:850;font-size:clamp(32px,2.85vw,42px);line-height:.98;letter-spacing:-.025em;color:var(--ink)}
-.intro p{margin-top:7px;font-weight:600;font-size:15px;line-height:1.3;color:var(--soft)}
-#blocks{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+h1{font-weight:850;font-size:clamp(28px,2.3vw,35px);line-height:.98;letter-spacing:-.025em;color:var(--ink)}
+.intro p{margin-top:5px;font-weight:600;font-size:14px;line-height:1.25;color:var(--soft)}
+#blocks{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
 #blocks a{
- display:flex;align-items:center;min-height:34px;padding:0 9px;
+ display:flex;align-items:center;min-height:32px;padding:0 8px;
  border:1.5px solid var(--ink);border-radius:3px;background:var(--white);
  font-size:14px;font-weight:750;text-decoration:none;
  box-shadow:0 2px 0 rgb(29 27 66/.18);
@@ -85,17 +90,17 @@ h1{font-weight:850;font-size:clamp(32px,2.85vw,42px);line-height:.98;letter-spac
 #blocks a:hover{background:#efe3c6}
 #blocks a[aria-current]{background:var(--ink);border-color:var(--ink);color:#fff2cf;box-shadow:none}
 .intro .sign{
- display:inline-block;margin-top:9px;
+ display:inline-block;margin-top:7px;
  background:#174b39;color:#fff6de;
  border:1.5px solid var(--ink);border-radius:4px;
- padding:7px 13px 6px;
+ padding:5px 11px 4px;
  box-shadow:inset 0 0 0 2px #174b39,inset 0 0 0 3.5px #d7ab59;
 }
 .sign strong,.sign span{display:block}
-.sign strong{font-size:18px;font-weight:850;line-height:1.15;letter-spacing:.01em}
+.sign strong{font-size:16px;font-weight:850;line-height:1.15;letter-spacing:.01em}
 .sign span{font-size:14px;line-height:1.15;color:#e4edd8}
 
-.plan{position:absolute;right:20px;top:20px;width:352px;max-height:calc(max(100svh,760px) - 40px);overflow:auto;padding:11px 16px}
+.plan{position:absolute;right:16px;top:14px;width:326px;max-height:calc(max(100svh,760px) - 28px);overflow:auto;padding:11px 14px}
 .plan h2{font-size:21px;font-weight:850;line-height:1.1;padding-bottom:4px;border-bottom:1.5px solid var(--line)}
 #summary{margin-top:5px;line-height:1.28}
 #summary strong{font-weight:850}
@@ -138,7 +143,7 @@ h1{font-weight:850;font-size:clamp(32px,2.85vw,42px);line-height:.98;letter-spac
 .comparisons i{grid-column:1/-1;height:6px;border:1px solid var(--ink);border-radius:2px;background:var(--tree);width:var(--share,0)}
 #comparison-note{margin-top:4px;font-size:14px;line-height:1.26}
 
-.time{position:absolute;z-index:2;left:20px;bottom:34px;right:392px;max-width:860px;display:grid;grid-template-columns:48px minmax(0,1fr) 200px;gap:14px;align-items:center;padding:8px 12px}
+.time{position:absolute;z-index:2;left:16px;bottom:32px;right:358px;max-width:860px;display:grid;grid-template-columns:48px minmax(0,1fr) 200px;gap:14px;align-items:center;padding:8px 12px}
 #play{width:48px;height:48px;padding:0;border-radius:50%;background:var(--ink);border:2px solid var(--ink);color:#fff2cf;box-shadow:0 2px 0 rgb(29 27 66/.4)}
 #play:hover{background:var(--violet)}
 #play svg{fill:currentColor;stroke:none}
@@ -164,7 +169,7 @@ h1{font-weight:850;font-size:clamp(32px,2.85vw,42px);line-height:.98;letter-spac
 .method{
  max-width:74ch;padding:28px 32px 36px;margin:28px auto;
  background:var(--paper);border:2px solid var(--ink);border-radius:4px;
- box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4.5px rgb(185 136 60/.5),4px 4px 0 rgb(29 27 66/.22);
+ box-shadow:0 12px 30px rgb(29 27 66/.24);
 }
 .method h2{font-size:30px;font-weight:850;margin-bottom:14px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
 .method p{line-height:1.58;margin-bottom:12px}
@@ -175,7 +180,7 @@ h1{font-weight:850;font-size:clamp(32px,2.85vw,42px);line-height:.98;letter-spac
 #print-plan{display:none}
 
 @media(min-width:1100px){
- .map-buttons{right:396px;top:20px;bottom:auto}
+ .map-buttons{right:358px;top:14px;bottom:auto}
  .plan.revealed>#sides,.plan.revealed>#canopy-note{display:none}
  .revealed .comparisons{gap:4px}
  .revealed .comparisons i{height:5px}

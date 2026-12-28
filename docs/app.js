@@ -95,9 +95,10 @@ for (const p of layout.candidates) $('spot').add(new Option(`${p.label}, ${p.sid
 // The parts of the map hidden behind the title and controls, so the block is framed in what is left.
 function insets() {
   const box = $('viewport').getBoundingClientRect();
-  if (box.width >= 1100) return { left: 20, right: 385, top: 250, bottom: 125 };
-  if (box.width > 640) return { left: 10, right: 60, top: 170, bottom: 120 };
-  return { left: 4, right: 4, top: 150, bottom: 135 };
+  if ($('viewport').closest('.stage')?.classList.contains('wide3d')) return { left: 16, right: 16, top: 24, bottom: 96 };
+  if (box.width >= 1100) return { left: 16, right: 344, top: 190, bottom: 98 };
+  if (box.width > 640) return { left: 10, right: 60, top: 165, bottom: 112 };
+  return { left: 4, right: 4, top: 145, bottom: 130 };
 }
 // On a phone the view opens on the middle of the planted stretch.
 const along = p => p.x * street.dx + p.y * street.dy;
@@ -109,6 +110,13 @@ $('fallback').hidden = scene.kind === '3d';
 $('zoom-in').onclick = () => { stopSweep(); scene.zoomBy(1.22); };
 $('zoom-out').onclick = () => scene.zoomBy(1 / 1.22);
 $('view-reset').onclick = () => scene.resetView();
+$('view-wide').onclick = () => {
+  const stage = $('viewport').closest('.stage');
+  const open = stage.classList.toggle('wide3d');
+  $('view-wide').setAttribute('aria-pressed', String(open));
+  $('view-wide').setAttribute('aria-label', open ? 'Show panels' : 'Focus 3D view');
+  scene.resetView();
+};
 
 function selectedSpecies() { return species.find(s => s.id === state.species); }
 function geometryKey(s) { return JSON.stringify([s.crown, s.treeHeight, block.day]); }

@@ -4,44 +4,99 @@ import { streetFrame } from './block-model.js';
 
 // Sunlit surfaces are warm, shade is blue-violet. Each entry is [in sun, in shade].
 const palette = {
-  lot: ['#ffcd55', '#6d6ac0'], road: ['#f39a4d', '#47459a'], walk: ['#fff0bb', '#8b89d8'],
-  kerb: ['#fffaf0', '#b4b2ea'], paint: ['#ffffff', '#c3c1f0'], roof: ['#ffeeb8', '#9c99dc'],
-  wall: ['#ffbd6b', '#55509f'], canopy: ['#fffbe8', '#8481c8'], trunk: ['#b8543a', '#4a2f73'],
-  plot: ['#ffe39a', '#8f8bd2'],
+  lot: ['#dccba6', '#7c7da8'], road: ['#8b8582', '#45466b'], walk: ['#f3e2b8', '#8584bd'],
+  kerb: ['#fbf5e6', '#a3a4cc'], paint: ['#fffdf4', '#b3b4d8'], roof: ['#ece2cc', '#8c8bb4'],
+  wall: ['#dda06c', '#54497f'], trim: ['#d9cfba', '#6d6b96'], canopy: ['#fffbe8', '#8481c8'],
+  trunk: ['#94694a', '#43324f'], plot: ['#efe4c8', '#908fb8'],
 };
-const sky = '#eef3fb';
+// Wall colours, sun and shade: brick, plaster, stone, clay and pale concrete.
+const facades = [['#c9764f', '#54385f'], ['#e8cf9f', '#71678f'], ['#d6c3a8', '#686488'], ['#dd9c67', '#5c4871'],
+  ['#ebe3d4', '#7a7a9f']];
+const towers = [['#c7ccd0', '#5d678a'], ['#d9cdb9', '#66648a']];
+const sky = '#f5eedb';
 const heat = ['#27237a', '#7a4fc0', '#ef5f93', '#ffc233', '#e8540c'].map(n => new T.Color(n));
 const leaves = {
-  'willow-oak': ['#5c9e3b', '#23566b'], 'red-maple': ['#2f8a4e', '#1c4a6e'],
-  'lacebark-elm': ['#8cae2c', '#2e5a6a'], crapemyrtle: ['#f2589c', '#7a3589'],
+  'willow-oak': ['#6f9c40', '#24493f'], 'red-maple': ['#4c8a45', '#1d4144'],
+  'lacebark-elm': ['#93a63d', '#374f3f'], crapemyrtle: ['#e0689c', '#6d3570'],
 };
 const sunTint = { value: new T.Color('#ffffff') };      // warmer or cooler through the day
 const haze = { value: new T.Color(sky) };
 const point = (x, y, height = 0) => new T.Vector3(x, height, y);
 
+// Windows are illustrative: one bay about every 3.2 m and one row per floor, set back into the wall.
+// vWall is distance along the wall, wall width, height above its base and total height, in metres.
+const windowShader = `varying vec4 vWall;
+float inside(float at, float low, float high, float soft) {
+  return smoothstep(low - soft, low + soft, at) - smoothstep(high - soft, high + soft, at);
+}
+vec3 facade(vec3 tone, float lit) {
+  if (vWall.y < 3.0 || vWall.w < 3.2) return tone;
+  float bays = max(1.0, floor((vWall.y - 0.8) / 3.2)), bay = (vWall.y - 0.8) / bays;
+  float floors = max(1.0, floor((vWall.w - 0.7) / 3.7)), story = (vWall.w - 0.7) / floors;
+  float across = (vWall.x - 0.4) / bay, up = vWall.z / story;
+  vec2 id = vec2(floor(across), floor(up)), at = vec2(fract(across) * bay, fract(up) * story);
+  if (id.x < 0.0 || id.x >= bays || id.y >= floors) return tone * 1.06;     // corners and the cornice
+  bool shop = id.y < 0.5;
+  bool tower = vWall.w > 46.0;
+  float side = shop ? 0.28 : tower ? 0.32 : bay * 0.24, sill = shop ? 0.35 : tower ? 0.7 : 1.0;
+  float head = story - (shop ? 0.75 : 0.55);
+  float sx = fwidth(vWall.x) * 0.7 + 0.01, sy = fwidth(vWall.z) * 0.7 + 0.01;
+  float frame = inside(at.x, side - 0.14, bay - side + 0.14, sx) * inside(at.y, sill - 0.2, head + 0.12, sy);
+  float pane = inside(at.x, side, bay - side, sx) * inside(at.y, sill, head, sy);
+  float bar = inside(at.x, bay * 0.5 - 0.05, bay * 0.5 + 0.05, sx) * (shop ? 0.0 : 1.0);
+  float luck = dice(id + floor(vWall.yw));
+  float rise = clamp((at.y - sill) / (head - sill), 0.0, 1.0);
+  vec3 glass = mix(vec3(0.05, 0.10, 0.17), vec3(0.30, 0.47, 0.58), rise * 0.55 + luck * 0.35);
+  glass = mix(glass, vec3(0.80, 0.86, 0.84), smoothstep(0.52, 0.6, fract((at.x + at.y * 0.55) * 0.42 + luck)) * 0.16);
+  if (luck > 0.72 && !shop) glass = mix(glass, vec3(0.62, 0.55, 0.43), step(0.45, rise) * 0.7);   // half-drawn blinds
+  glass *= mix(0.62, 1.0, lit) * (1.0 - 0.5 * smoothstep(head - 0.4, head, at.y));      // shadow of the recess
+  tone = mix(tone, tone * 1.28 + 0.015, frame);
+  tone = mix(tone, tone * 0.62, inside(at.y, sill - 0.42, sill - 0.2, sy) * inside(at.x, side - 0.1, bay - side + 0.1, sx));
+  tone = mix(tone, glass, pane * (1.0 - bar));
+  return tone * (1.0 - 0.1 * inside(at.y, -0.06, 0.06, sy));
+}`;
+
 // A surface with two chosen colours, one for sun and one for shade, that fades with distance.
-function surface(name, { wall = false, opacity = 1, colors = palette[name], fade = true } = {}) {
-  const material = new T.MeshLambertMaterial({ color: colors[0], flatShading: true, transparent: opacity < 1,
+function surface(name, { wall = false, opacity = 1, colors = palette[name], fade = true, grain = 0, joints = false, leafy = false } = {}) {
+  const material = new T.MeshLambertMaterial({ color: colors[0], flatShading: !leafy, transparent: opacity < 1,
     opacity, depthWrite: opacity === 1 });
   const shade = { value: new T.Color(colors[1]) };
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { uShade: shade, uSun: sunTint, uHaze: haze });
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'varying vec3 vPlace;\nvoid main() {')
+      .replace('void main() {', `varying vec3 vPlace;
+${wall ? 'attribute vec4 aWall; varying vec4 vWall;' : ''}
+void main() {
+${wall ? 'vWall = aWall;' : ''}`)
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `#include <shadowmask_pars_fragment>
 uniform vec3 uShade; uniform vec3 uSun; uniform vec3 uHaze; varying vec3 vPlace;
+float dice(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cloud(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y);
+}
+${wall ? windowShader : ''}
 void main() {`)
       .replace('#include <opaque_fragment>', `
 float facing = dot(normal, directionalLights[0].direction);
 float lit = smoothstep(-0.02, 0.08, facing) * getShadowMask();
-vec3 tone = mix(uShade, diffuseColor.rgb * uSun * (0.8 + 0.2 * smoothstep(0.1, 0.75, facing)), lit);
-${wall ? 'tone *= mix(0.74, 1.0, smoothstep(0.0, 4.5, vPlace.y));' : ''}
+vec3 dark = uShade;
+#ifdef USE_INSTANCING_COLOR
+dark *= vColor;
+#endif
+vec3 tone = mix(dark, diffuseColor.rgb * uSun * (0.8 + 0.2 * smoothstep(0.1, 0.75, facing)), lit);
+${wall ? `tone = facade(tone, lit);
+tone *= mix(0.7, 1.0, smoothstep(0.0, 5.0, vPlace.y));` : ''}
+${grain ? `tone *= 1.0 + ${grain.toFixed(3)} * (cloud(vPlace.xz * 0.35) * 1.2 + cloud(vPlace.xz * 2.7) * 0.8 - 1.0);` : ''}
+${joints ? `vec2 slab = abs(fract(vPlace.xz / 3.0) - 0.5) * 3.0, soft = fwidth(vPlace.xz) + 0.02;
+vec2 line = smoothstep(1.5 - soft - 0.03, vec2(1.5), slab);
+tone *= 1.0 - 0.13 * max(line.x, line.y) * (1.0 - smoothstep(0.25, 0.7, max(soft.x, soft.y)));` : ''}
 ${fade ? 'tone = mix(tone, uHaze, smoothstep(58.0, 165.0, length(vPlace.xz)) * 0.88);' : ''}
 gl_FragColor = vec4(tone, diffuseColor.a);`);
   };
-  material.customProgramCacheKey = () => `surface-${wall}-${fade}`;
+  material.customProgramCacheKey = () => `surface-${wall}-${fade}-${grain}-${joints}-${leafy}`;
   return material;
 }
 
@@ -52,6 +107,20 @@ export function buildingGeometry(building) {
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(0, base, 0);
   return geometry;
+}
+
+// Give every wall panel its own along-and-up coordinates, so windows fit it exactly.
+function measureWalls(geometry, building) {
+  const place = geometry.attributes.position, data = new Float32Array(place.count * 4), base = building.base ?? 0;
+  const { start, count } = geometry.groups[1];
+  for (let i = start; i < start + count; i += 6) {
+    const x = place.getX(i), z = place.getZ(i);
+    let width = 0;
+    for (let k = i; k < i + 6; k++) width = Math.max(width, Math.hypot(place.getX(k) - x, place.getZ(k) - z));
+    for (let k = i; k < i + 6; k++) data.set([Math.hypot(place.getX(k) - x, place.getZ(k) - z), width,
+      place.getY(k) - base, building.height - base], k * 4);
+  }
+  geometry.setAttribute('aWall', new T.BufferAttribute(data, 4));
 }
 
 const sphere = new T.SphereGeometry(1, 48, 32);
@@ -80,6 +149,10 @@ const forms = {
   'lacebark-elm': { count: 60, size: 0.18, core: 0.52 },
   crapemyrtle: { count: 34, size: 0.25, core: 0.48 },
 };
+// One leaf spray: a small folded blade, pointing out along z.
+const spray = new T.BufferGeometry();
+spray.setAttribute('position', new T.Float32BufferAttribute([0, -0.5, 0, 0.34, 0.05, 0.1, 0, 0.6, 0, 0, -0.5, 0, 0, 0.6, 0, -0.34, 0.05, 0.1], 3));
+spray.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0.35, 0, 0.94, 0, 0, 1, 0, 0, 1, 0, 0, 1, -0.35, 0, 0.94], 3));
 const looks = new Map();
 function look(id) {
   if (!looks.has(id)) {
@@ -87,8 +160,9 @@ function look(id) {
     const tint = amount => '#' + new T.Color(lit).offsetHSL(0, 0, amount).getHexString();
     looks.set(id, {
       leaf: [-0.05, 0, 0.07].map(a => surface('leaf', { colors: [tint(a), shade], fade: false })),
-      green: surface('leaf', { colors: ['#6da53c', '#27546d'], fade: false }),
-      trunk: surface('trunk', { fade: false }),
+      green: surface('leaf', { colors: ['#6f9c40', '#24493f'], fade: false }),
+      spray: Object.assign(surface('leaf', { colors: [lit, shade], fade: false, leafy: true }), { side: T.DoubleSide }),
+      trunk: surface('trunk', { fade: false, grain: 0.2 }),
     });
   }
   return looks.get(id);
@@ -129,11 +203,31 @@ export function treeGroup(tree, species) {
     add(new T.Vector3(Math.cos(around) * flat * out, up * out, Math.sin(around) * flat * out), size * fit,
       bloom ? tones.green : tones.leaf[up > 0.35 ? 2 : up > -0.3 ? 1 : 0]);
   }
+  // Thousands of small leaves over the clumps, all inside the scored sphere.
+  const total = 2200, cards = new T.InstancedMesh(spray, tones.spray, total), dummy = new T.Object3D(), tone = new T.Color();
+  const lumps = foliage.children.slice(1);
+  for (let i = 0; i < total; i++) {
+    const lump = lumps[i % lumps.length], up = random() * 2 - 1, around = random() * Math.PI * 2, flat = Math.sqrt(1 - up * up);
+    const out = new T.Vector3(Math.cos(around) * flat, up, Math.sin(around) * flat);
+    dummy.position.copy(lump.position).addScaledVector(out, lump.scale.x * (0.94 + random() * 0.14));
+    const away = dummy.position.clone().sub(centre), limit = r - 0.46;
+    if (away.length() > limit) dummy.position.copy(centre).add(away.setLength(limit));
+    dummy.lookAt(dummy.position.clone().add(out).add(new T.Vector3(random() - 0.5, random() - 0.2, random() - 0.5).multiplyScalar(1.1)));
+    dummy.rotateZ(random() * 6);
+    dummy.scale.setScalar(0.42 + random() * 0.32);
+    dummy.updateMatrix();
+    cards.setMatrixAt(i, dummy.matrix);
+    const depth = 0.55 + 0.45 * Math.min(1, away.length() / r) * (0.7 + 0.3 * (away.y / r)) + random() * 0.38;
+    cards.setColorAt(i, tone.setRGB(depth * (0.94 + random() * 0.14), depth, depth * 0.94));
+  }
+  cards.name = 'leaves';
+  cards.raycast = () => {};
+  foliage.add(cards);
   const stems = species.id === 'crapemyrtle' ? 3 : 1;
   for (let i = 0; i < stems; i++) {
     const turn = i * Math.PI * 2 / stems + spin, lean = stems > 1 ? r * 0.3 : 0;
     const top = point(tree.x + Math.cos(turn) * lean, tree.y + Math.sin(turn) * lean, height - r * 0.3);
-    wood.add(branch(point(tree.x + Math.cos(turn) * lean * 0.2, tree.y + Math.sin(turn) * lean * 0.2),
+    wood.add(branch(point(tree.x + Math.cos(turn) * lean * 0.2, tree.y + Math.sin(turn) * lean * 0.2, EYE),
       top, (0.24 + species.crown * 0.03) / Math.sqrt(stems), tones.trunk));
     for (const side of [-1, 1]) wood.add(branch(point(tree.x, tree.y, (height - r) * 0.75),
       point(tree.x + Math.cos(turn + side) * r * 0.55, tree.y + Math.sin(turn + side) * r * 0.55, height - r * 0.25),
@@ -142,13 +236,14 @@ export function treeGroup(tree, species) {
   const caster = crownMesh(tree, species);
   caster.name = 'caster';
   caster.castShadow = true;
+  foliage.userData.phase = (tree.id ?? 0) * 0.85;
   group.add(caster, foliage, wood);
   return group;
 }
 
-// The home view looks across the street from one side, turned a little. Buildings on that side are
-// drawn as low footprints so they never hide the sidewalk.
-const turn = 0.36, homeTilt = 0.95;
+// The home view looks across the street from a dramatic 3/4 architectural elevation so
+// building heights, facades, canopies and long shadows stand out in 3D.
+const turn = 0.42, homeTilt = 0.80;
 export function viewOf(block) {
   const { dx, dy, length, sides } = streetFrame(block);
   const beside = sign => block.buildings.filter(b => !b.roof && b.outline.every(([x, y]) => (x * -dy + y * dx) * sign > 4));
@@ -163,34 +258,24 @@ export function viewOf(block) {
 }
 const stub = 0.7;                                        // drawn height of a cut building, in metres
 
-// Windows as thin painted bands, so the faces of a tall building read as floors.
-function addWindows(scene, building, material) {
+// A plain rooftop unit inside the outline. It is illustrative and casts no shadow.
+function addRooftop(scene, building, trimMat) {
   const ring = building.outline, base = building.base ?? 0;
   if (building.roof || building.height - base < 7) return;
   const area = ring.reduce((sum, [x, y], i) => {
     const [a, b] = ring[(i + 1) % ring.length];
     return sum + x * b - a * y;
   }, 0);
-  const sign = area >= 0 ? 1 : -1, coords = [];
-  for (let i = 0; i < ring.length; i++) {
-    const [x, y] = ring[i], [ex, ey] = ring[(i + 1) % ring.length];
-    const width = Math.hypot(ex - x, ey - y);
-    if (width < 8) continue;
-    const dx = (ex - x) / width, dy = (ey - y) / width;
-    const a = x + sign * dy * 0.05, b = y - sign * dx * 0.05;
-    for (let level = base + 3; level < building.height - 1.6; level += building.height > 46 ? 5 : 3.6) {
-      const u = [a + dx * 1.4, level, b + dy * 1.4], v = [a + dx * (width - 1.4), level, b + dy * (width - 1.4)];
-      const up = [u[0], level + 0.85, u[2]], vp = [v[0], level + 0.85, v[2]];
-      coords.push(...u, ...v, ...up, ...v, ...vp, ...up);
-    }
+  // Rooftop mechanical crown / skylight block seated strictly inside the roof footprint.
+  const cx = ring.reduce((s, [x]) => s + x, 0) / ring.length;
+  const cy = ring.reduce((s, [, y]) => s + y, 0) / ring.length;
+  const inset = ring.map(([x, y]) => [cx + (x - cx) * 0.48, cy + (y - cy) * 0.48]);
+  if (Math.abs(area) > 120 && insideOutline(cx, cy, ring)) {
+    const capH = Math.min(2.6, Math.max(0.9, (building.height - base) * 0.08));
+    const cap = new T.Mesh(buildingGeometry({ outline: inset, base: building.height, height: building.height + capH }), trimMat);
+    cap.receiveShadow = true;
+    scene.add(cap);
   }
-  if (!coords.length) return;
-  const bands = new T.BufferGeometry();
-  bands.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
-  bands.computeVertexNormals();
-  const mesh = new T.Mesh(bands, material);
-  mesh.receiveShadow = true;
-  scene.add(mesh);
 }
 
 function flat(x, y, dx, dy, length, width, material, height) {
@@ -205,7 +290,7 @@ function flat(x, y, dx, dy, length, width, material, height) {
 
 // Kerbs, carriageways, then paint. Kerbs sit under every road, so junctions join cleanly.
 function addStreets(scene, block, street) {
-  const kerb = surface('kerb'), road = surface('road'), paint = surface('paint');
+  const kerb = surface('kerb'), road = surface('road', { grain: 0.13 }), paint = surface('paint');
   for (const { segments, width } of block.roads) for (const [[x, y], [ex, ey]] of segments) {
     const length = Math.hypot(ex - x, ey - y);
     if (!length) continue;
@@ -235,16 +320,17 @@ function treePit(spot, heading) {
     pit.add(mesh);
     return mesh;
   };
-  part(2.3, 2.3, '#1d1b52', 0);
-  part(2, 2, '#ffffff', 0.01);
-  const soil = part(1.6, 1.6, '#ffffff', 0.02);
-  const plus = [part(1.05, 0.3, '#1d1b52', 0.03), part(0.3, 1.05, '#1d1b52', 0.03)];
-  const cross = [part(2, 0.4, '#ffffff', 0.04, Math.PI / 4), part(2, 0.4, '#ffffff', 0.04, -Math.PI / 4)];
+  part(2.2, 2.2, '#d49d44', 0);
+  part(1.98, 1.98, '#1d1b42', 0.008);
+  part(1.82, 1.82, '#fff9ec', 0.016);
+  const soil = part(1.5, 1.5, '#fff0bb', 0.024);
+  const plus = [part(0.98, 0.28, '#1d1b42', 0.03), part(0.28, 0.98, '#1d1b42', 0.03)];
+  const cross = [part(1.8, 0.34, '#fff9ec', 0.04, Math.PI / 4), part(1.8, 0.34, '#fff9ec', 0.04, -Math.PI / 4)];
   pit.position.copy(point(spot.x, spot.y, EYE + 0.08));
   pit.rotation.y = -heading;
   pit.userData.spot = spot.id;
   pit.userData.paint = status => {
-    soil.material.color.set({ open: '#fff0bb', planted: '#2f7d46', search: '#2f7d46', blocked: '#1d1b52' }[status]);
+    soil.material.color.set({ open: '#fff0bb', planted: '#266d3e', search: '#266d3e', blocked: '#1d1b42' }[status]);
     for (const mark of plus) mark.visible = status === 'open';
     for (const mark of cross) mark.visible = status === 'blocked';
   };
@@ -292,15 +378,15 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
   sunLight.shadow.camera.far = reach * 2;
   sunLight.shadow.bias = -0.00005;
   sunLight.shadow.normalBias = 0.05;
-  scene.add(sunLight, sunLight.target, flat(0, 0, 1, 0, 1800, 1800, surface('lot'), 0));
+  scene.add(sunLight, sunLight.target, flat(0, 0, 1, 0, 1800, 1800, surface('lot', { grain: 0.08, joints: true }), 0));
   addStreets(scene, block, view);
 
-  const roof = surface('roof'), wall = surface('wall', { wall: true }), canopy = surface('canopy', { opacity: 0.2 });
-  const windows = surface('window', { colors: ['#b9728c', '#3b3584'] });
-  windows.side = T.DoubleSide;
-  const canopyEdge = new T.LineBasicMaterial({ color: '#ffffff' });
-  const parapet = new T.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7 });
-  const plot = surface('plot'), plotEdge = new T.LineBasicMaterial({ color: '#d9702f' });
+  const roof = surface('roof', { grain: 0.07 }), trim = surface('trim'), canopy = surface('canopy', { opacity: 0.22 });
+  const painted = colors => surface('wall', { wall: true, colors });
+  const walls = facades.map(painted), glassy = towers.map(painted);
+  const canopyEdge = new T.LineBasicMaterial({ color: '#fff8e2' });
+  const parapet = new T.LineBasicMaterial({ color: '#1d1b42', transparent: true, opacity: 0.22 });
+  const plot = surface('plot'), plotEdge = new T.LineBasicMaterial({ color: '#a89c86' });
   const solid = [];
   let flats = 0;
   const size = b => Math.abs(b.outline.reduce((s, [x, y], i) => {
@@ -326,6 +412,9 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
       if (!nested(building)) footprint(building.outline, (flats++ % 40) * 0.004);   // none for parts inside another
       continue;
     }
+    if (!building.roof) measureWalls(geometry, building);
+    const kinds = building.height > 46 ? glassy : walls, [cx, cy] = building.outline[0];
+    const wall = kinds[Math.abs(Math.round(cx * 7 + cy * 13)) % kinds.length];
     const mass = new T.Mesh(geometry, building.roof ? canopy : [roof, wall]);
     mass.castShadow = true;
     mass.receiveShadow = !building.roof;
@@ -335,7 +424,7 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
       scene.add(new T.LineSegments(new T.EdgesGeometry(geometry, 25), parapet));
     }
     scene.add(mass);
-    addWindows(scene, building, windows);
+    addRooftop(scene, building, trim);
   }
   // Sidewalks lie at chest height, the height the score checks, so their shadows are the scored shadows.
   const walk = surface('walk');
@@ -376,7 +465,7 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
   let angle = idealAngle, tilt = idealTilt, zoom = idealZoom, pan = idealPan, pending = 0, state, moved = false;
   const pointers = new Map();
 
-  function draw() {
+  function draw(nowMs = performance.now()) {
     pending = 0;
     const ease = reducedMotion ? 1 : 0.29;
     angle += (idealAngle - angle) * ease;
@@ -392,6 +481,17 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     host.style.setProperty('--north', `${Math.atan2(Math.sin(angle), Math.cos(angle) * Math.sin(tilt)) * 180 / Math.PI}deg`);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    if (!reducedMotion) {
+      const t = nowMs * 0.0014;
+      for (const tree of trees.children) {
+        const foliage = tree.getObjectByName('foliage');
+        if (foliage) {
+          const ph = foliage.userData.phase ?? 0;
+          foliage.rotation.z = Math.sin(t + ph) * 0.025;
+          foliage.rotation.x = Math.cos(t * 0.8 + ph) * 0.018;
+        }
+      }
+    }
     renderer.render(scene, camera);
     if (landmark) {
       const p = anchor.clone().project(camera);
@@ -403,6 +503,12 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     if (Math.abs(idealAngle - angle) + Math.abs(idealTilt - tilt) + Math.abs(idealZoom - zoom) + Math.abs(idealPan - pan) / 20 > 0.002) redraw();
   }
   function redraw() { if (!pending) pending = requestAnimationFrame(draw); }
+  // Leaves sway gently, about 20 times a second, and only while the street is on screen.
+  if (!reducedMotion) {
+    let visible = true;
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(host);
+    setInterval(() => { if (visible && !document.hidden && trees.children.length) redraw(); }, 50);
+  }
   new ResizeObserver(() => {
     rect = host.getBoundingClientRect();
     if (rect.width && rect.height) {
@@ -558,6 +664,7 @@ export function makeScene(host, block, layout, onSpot, reducedMotion, insetsOf, 
     update(next) {
       state = next;
       for (const pit of pits) pit.userData.paint(state.status(pit.userData.spot));
+      for (const tree of trees.children) tree.getObjectByName('leaves').dispose();
       trees.clear();
       for (const spot of layout.candidates.filter(p => state.active.includes(p.id))) {
         const tree = treeGroup(spot, state.species);
