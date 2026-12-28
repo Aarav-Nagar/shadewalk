@@ -1,5 +1,7 @@
 # Shadewalk
 
+**[Interactive test](https://aarav-nagar.github.io/shadewalk/audit.html)** · Audit six-tree plans against exhaustive counts. Try blocking W16 on a hypothetical school walk in Tucson. Added December 28 with OpenAI Codex.
+
 **A town can afford six new street trees. Where should they go to give walkers the most shade?**
 
 [**Open the site**](https://aarav-nagar.github.io/shadewalk/) · [Watch the 2:41 demo](https://youtu.be/0HEN59XpgkQ) · [Full details](DETAILS.md)

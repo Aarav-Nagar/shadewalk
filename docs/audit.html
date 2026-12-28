@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shadewalk | Six-tree audit</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;line-height:1.5;font-family:system-ui,sans-serif;color:#172f38;background:#f6f4ec}
+main{max-width:760px;padding:clamp(18px,4vw,42px);margin:4vh auto}
+h1{font:normal clamp(30px,5vw,48px)/1.07 Georgia,serif;margin:.6em 0}
+button,select,input{font:inherit;padding:10px;border:1px solid currentColor;background:white;color:inherit;max-width:100%}
+button,select{cursor:pointer}a{color:inherit;text-underline-offset:4px}button:hover,button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+footer{margin-top:24px;font-size:.86rem;border-top:1px solid;padding-top:14px}small{font:700 .8rem monospace;letter-spacing:.07em}
+
+body{background:#e7ebdb;color:#163f36}main{background:#fcfcf5;border:1px solid #87998a}
+#bars{background:repeating-linear-gradient(90deg,#e7eadf 0 1px,transparent 1px 25%);padding:.5rem 0}
+i{display:block;height:12px;background:#347455;margin:4px 0 14px}i:last-child{background:#a6461d}
+#plan{display:inline-block;background:#163f36;color:white;padding:12px 18px}select{display:block;width:100%;margin:10px 0}
+
+</style><main><small>SHADEWALK / STREET TREE FIELD NOTES</small>
+<h1>Did the search miss a better plan?</h1>
+<p>Six mature willow oaks. One July walk. Compare the app’s recommendation with every six-pit layout allowed by the model’s spacing rule. In one hypothetical Tucson case, a utility crew rules out W16.</p>
+<label>Choose a block<select id="site"></select></label>
+<p>Share of walking time moved into shade · scale 0–40%</p>
+<div id="bars"></div><p id="finding" role="status"></p>
+<a id="plan" href="./">Walk the best layout in 3D</a>
+<p>Equal foot traffic on each side. The app keeps the better simple plan if its search loses. These are precomputed model scores, not temperature readings or surveyed sites. <a href="https://github.com/Aarav-Nagar/shadewalk/blob/main/eval/full-blocks.json">Inspect the counts</a>.</p>
+<footer>Built with AI assistance. <a href="./">Open Shadewalk</a></footer></main>
+<script type="module">
+
+const rows=await (await fetch('audit.json')).json();
+const site=document.querySelector('#site'), bars=document.querySelector('#bars');
+rows.forEach((r,i)=>site.add(new Option(['Tucson · Stone','Austin · Congress','Los Angeles · Spring','Phoenix · Adams','Tucson · W16 blocked'][i],i)));
+function draw(){
+ const r=rows[site.selectedIndex];
+ bars.replaceChildren();
+ for(const [key,label] of [['both','Even on both sides'],['one','Even on the better side'],['search','Search alone'],['best','Best by enumeration']]){
+   const bar=document.createElement('i');bar.style.width=r[key]*250+'%';
+   bars.append(label+(key!=='best'&&r[key]===r.shown?' (shown in app)':'')+' · '+(100*r[key]).toFixed(2)+'%',bar);
+ }
+ document.querySelector('#finding').textContent=(r.blocked.length?'Blocking W16 costs '+((rows[0].best-r.best)*100).toFixed(2)+' percentage points of shade compared with the unrestricted optimum. ':'')+r.better.toLocaleString('en-US')+' of '+r.layouts.toLocaleString('en-US')+(r.better===1?' layouts beats':' layouts beat')+' the app’s displayed plan. Best gain over that plan: '+((r.best-r.shown)*100).toFixed(2)+' percentage points. One best layout: '+r.witness.join(', ')+'.';
+ document.querySelector('#plan').href=r.url;
+}
+site.onchange=draw;draw();
+
+</script></html>

@@ -1,0 +1,159 @@
+[
+  {
+    "id": "tucson-stone",
+    "blocked": [],
+    "pits": 32,
+    "both": 0.115839243,
+    "one": 0.146572104,
+    "search": 0.171394799,
+    "shown": 0.171394799,
+    "shownPits": [
+      "W11",
+      "W13",
+      "E14",
+      "E10",
+      "W1",
+      "W16"
+    ],
+    "layouts": 308914,
+    "better": 7,
+    "equal": 9,
+    "best": 0.173167849,
+    "winners": 1,
+    "witness": [
+      "E9",
+      "W1",
+      "W10",
+      "W12",
+      "W14",
+      "W16"
+    ],
+    "url": "https://aarav-nagar.github.io/shadewalk/?block=tucson-stone&trees=6&plant=9,101,110,112,114,116&compare=1#comparison"
+  },
+  {
+    "id": "austin-congress",
+    "blocked": [],
+    "pits": 32,
+    "both": 0.066425121,
+    "one": 0.106884058,
+    "search": 0.110507246,
+    "shown": 0.110507246,
+    "shownPits": [
+      "W9",
+      "W12",
+      "W1",
+      "W15",
+      "W7",
+      "E16"
+    ],
+    "layouts": 308914,
+    "better": 12,
+    "equal": 9,
+    "best": 0.114130435,
+    "winners": 1,
+    "witness": [
+      "W1",
+      "W7",
+      "W9",
+      "W12",
+      "W14",
+      "W16"
+    ],
+    "url": "https://aarav-nagar.github.io/shadewalk/?block=austin-congress&trees=6&plant=101,107,109,112,114,116&compare=1#comparison"
+  },
+  {
+    "id": "la-spring",
+    "blocked": [],
+    "pits": 70,
+    "both": 0.05734767,
+    "one": 0.061529271,
+    "search": 0.075268817,
+    "shown": 0.075268817,
+    "shownPits": [
+      "NW14",
+      "NW17",
+      "NW19",
+      "NW25",
+      "NW30",
+      "SE14"
+    ],
+    "layouts": 83196376,
+    "better": 1,
+    "equal": 9,
+    "best": 0.075567503,
+    "winners": 1,
+    "witness": [
+      "NW13",
+      "NW15",
+      "NW17",
+      "NW19",
+      "NW25",
+      "NW30"
+    ],
+    "url": "https://aarav-nagar.github.io/shadewalk/?block=la-spring&trees=6&plant=113,115,117,119,125,130&compare=1#comparison"
+  },
+  {
+    "id": "phoenix-adams",
+    "blocked": [],
+    "pits": 33,
+    "both": 0.165,
+    "one": 0.313888889,
+    "search": 0.312222222,
+    "shown": 0.313888889,
+    "shownPits": [
+      "S1",
+      "S5",
+      "S8",
+      "S11",
+      "S14",
+      "S17"
+    ],
+    "layouts": 391967,
+    "better": 1,
+    "equal": 1,
+    "best": 0.315,
+    "winners": 1,
+    "witness": [
+      "S2",
+      "S5",
+      "S8",
+      "S11",
+      "S14",
+      "S17"
+    ],
+    "url": "https://aarav-nagar.github.io/shadewalk/?block=phoenix-adams&trees=6&plant=102,105,108,111,114,117&compare=1#comparison"
+  },
+  {
+    "id": "tucson-stone",
+    "blocked": [
+      "W16"
+    ],
+    "pits": 31,
+    "both": 0.115839243,
+    "one": 0.144208038,
+    "search": 0.169030733,
+    "shown": 0.169030733,
+    "shownPits": [
+      "W15",
+      "W11",
+      "W13",
+      "E14",
+      "E10",
+      "W1"
+    ],
+    "layouts": 241088,
+    "better": 0,
+    "equal": 1,
+    "best": 0.169030733,
+    "winners": 1,
+    "witness": [
+      "E10",
+      "E14",
+      "W1",
+      "W11",
+      "W13",
+      "W15"
+    ],
+    "url": "https://aarav-nagar.github.io/shadewalk/?block=tucson-stone&trees=6&plant=10,14,101,111,113,115&blocked=116&compare=1#comparison"
+  }
+]
