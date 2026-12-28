@@ -14,30 +14,89 @@ body{background:#e7ebdb;color:#163f36}main{background:#fcfcf5;border:1px solid #
 i{display:block;height:12px;background:#347455;margin:4px 0 14px}i:last-child{background:#a6461d}
 #plan{display:inline-block;background:#163f36;color:white;padding:12px 18px}select{display:block;width:100%;margin:10px 0}
 
+section{margin-top:1.4rem;padding:1rem;background:#eaf0df;border-left:4px solid #347455}
+h2{font:normal 1.65rem Georgia,serif;margin:0}
+#decision{font-weight:650}#note{font-size:.9rem;margin-bottom:0}
 </style><main><small>SHADEWALK / STREET TREE FIELD NOTES</small>
 <h1>Did the search miss a better plan?</h1>
-<p>Six mature willow oaks. One July walk. Compare the app’s recommendation with every six-pit layout allowed by the model’s spacing rule. In one hypothetical Tucson case, a utility crew rules out W16.</p>
+<p>Six mature willow oaks. One July walk. Compare the app’s recommendation with every six-pit layout allowed by the model’s spacing rule. In one hypothetical Tucson case, a utility crew rules out W16. <a href="#question">Test the walk home from school</a>.</p>
 <label>Choose a block<select id="site"></select></label>
 <p>Share of walking time moved into shade · scale 0–40%</p>
 <div id="bars"></div><p id="finding" role="status"></p>
 <a id="plan" href="./">Walk the best layout in 3D</a>
 <p>Equal foot traffic on each side. The app keeps the better simple plan if its search loses. These are precomputed model scores, not temperature readings or surveyed sites. <a href="https://github.com/Aarav-Nagar/shadewalk/blob/main/eval/full-blocks.json">Inspect the counts</a>.</p>
+<section aria-labelledby="question">
+<h2 id="question">Would you move the trees for summer school dismissal?</h2>
+<p>Try a summer school group walking on just one sidewalk. Compare the best all-day layout above with a new search for that route.</p>
+<label>Sidewalk<select id="side"></select></label>
+<label>Half hour in solar time (not local clock time)<select id="hour"></select></label>
+<div role="status"><p id="decision"></p><p id="trade"></p></div>
+<a id="route" href="./">Inspect these six pits in the all-day model</a>
+<p id="note">One July day, with mature trees. Distances count only new shade beyond buildings, sampled about every 2 m at the half hour’s midpoint. This route search can miss better layouts. Check actual dismissal traffic and planting access on site.</p>
+</section>
+<p><a id="share">Share this block, sidewalk and time</a></p>
 <footer>Built with AI assistance. <a href="./">Open Shadewalk</a></footer></main>
 <script type="module">
 
+import {buildBlock,comparePlans,sampleBlock,spacingFor,streetFrame} from './block-model.js';
+import {value} from './engine.js';
+import {species} from './species.js';
+const $=id=>document.getElementById(id), oak=species.find(s=>s.id==='willow-oak');
+const side=$('side'), hour=$('hour'), query=new URLSearchParams(location.search);
+const clock=h=>Math.floor(h)+':'+(h%1?'30':'00');
+for(let h=12;h<18;h+=.5)hour.add(new Option(clock(h)+' – '+clock(h+.5),h));
+hour.value=query.get('hour')||'14';
+if(!hour.value)hour.value='14';
 const rows=await (await fetch('audit.json')).json();
 const site=document.querySelector('#site'), bars=document.querySelector('#bars');
 rows.forEach((r,i)=>site.add(new Option(['Tucson · Stone','Austin · Congress','Los Angeles · Spring','Phoenix · Adams','Tucson · W16 blocked'][i],i)));
-function draw(){
+const key=r=>[r.id,...r.blocked].join('-');
+site.selectedIndex=Math.max(0,rows.findIndex(r=>key(r)===query.get('block')));
+let current, ticket=0;
+async function draw(){
+ const version=++ticket;
+ current=null; $('decision').textContent='Calculating the route…'; $('trade').textContent='';
+ $('route').hidden=true; $('share').hidden=true; side.disabled=true;
  const r=rows[site.selectedIndex];
  bars.replaceChildren();
  for(const [key,label] of [['both','Even on both sides'],['one','Even on the better side'],['search','Search alone'],['best','Best by enumeration']]){
    const bar=document.createElement('i');bar.style.width=r[key]*250+'%';
    bars.append(label+(key!=='best'&&r[key]===r.shown?' (shown in app)':'')+' · '+(100*r[key]).toFixed(2)+'%',bar);
  }
- document.querySelector('#finding').textContent=(r.blocked.length?'Blocking W16 costs '+((rows[0].best-r.best)*100).toFixed(2)+' percentage points of shade compared with the unrestricted optimum. ':'')+r.better.toLocaleString('en-US')+' of '+r.layouts.toLocaleString('en-US')+(r.better===1?' layouts beats':' layouts beat')+' the app’s displayed plan. Best gain over that plan: '+((r.best-r.shown)*100).toFixed(2)+' percentage points. One best layout: '+r.witness.join(', ')+'.';
- document.querySelector('#plan').href=r.url;
+ document.querySelector('#finding').textContent=(r.blocked.length?'Blocking W16 costs '+((rows[0].best-r.best)*100).toFixed(2)+' percentage points of shade compared with the unrestricted optimum. ':'')+r.better.toLocaleString('en-US')+' of '+r.layouts.toLocaleString('en-US')+' layouts '+(r.better===1?'beats':'beat')+' the app’s displayed plan. Best gain over that plan: '+((r.best-r.shown)*100).toFixed(2)+' percentage points. One best layout: '+r.witness.join(', ')+'.';
+ $('plan').href=r.url;
+ try{
+   const block=await (await fetch('blocks/'+r.id+'.json')).json();
+   if(version!==ticket)return;
+   const pits=sampleBlock(block).candidates;
+   const settings={trees:6,crown:oak.crown,treeHeight:oak.treeHeight,spacing:spacingFor(oak),blocked:r.blocked.map(label=>pits.find(p=>p.label===label).id)};
+   current={block,r,settings,day:buildBlock(block,settings)};
+   const prior=side.value||query.get('side');
+   side.replaceChildren(...streetFrame(block).sides.map((name,i)=>new Option(name+' · '+block.street,i)));
+   side.value=prior==='1'?'1':'0';side.disabled=false;
+   route();
+ }catch{
+   if(version===ticket)$('decision').textContent='Could not load this block. Reload to retry.';
+ }
 }
-site.onchange=draw;draw();
+function route(){
+ if(!current)return;
+ const {block,r,settings,day}=current, from=Number(hour.value);
+ const model=buildBlock(block,{...settings,from,to:from+.5,footA:1-Number(side.value)});
+ const base=model.candidates.filter(p=>r.witness.includes(p.label));
+ const score=value(model,base);
+ const found=comparePlans(model);
+ const useNew=found.best>score+1e-10 && found.chosen.length===6;
+ const chosen=useNew?model.candidates.filter(p=>found.chosen.includes(p.id)):base;
+ const length=model.lengths[Number(side.value)], metres=x=>(x*length).toFixed(1)+' m';
+ const cost=Math.max(0,r.best-value(day,day.candidates.filter(p=>chosen.some(c=>c.id===p.id))));
+ $('decision').textContent=useNew?'New shade rises from '+metres(score)+' to '+metres(found.best)+' on a '+metres(1)+' walk.':score<1e-10?'No six-tree plan found adds shade on this walk at this hour. Try another time or sidewalk.':'Keep the all-day layout. It adds '+metres(score)+' of shade on a '+metres(1)+' walk. The route search found no gain.';
+ $('trade').textContent=useNew?'Move '+base.filter(p=>!chosen.includes(p)).map(p=>p.label).join(', ')+' to '+chosen.filter(p=>!base.includes(p)).map(p=>p.label).join(', ')+'. Across both sidewalks from 09:00 to 18:00, that gives up '+(100*cost).toFixed(2)+' percentage points of shade.':'Pits: '+r.witness.join(', ')+'.';
+ const plan=new URL(r.url);plan.searchParams.set('plant',chosen.map(p=>p.id).join(','));
+ $('route').href=plan;$('route').hidden=false;
+ const url=new URL(location.href);url.search=new URLSearchParams({block:key(r),side:side.value,hour:hour.value});
+ history.replaceState(null,'',url);$('share').href=url;$('share').hidden=false;
+}
+site.onchange=draw; side.onchange=hour.onchange=route;draw();
 
 </script></html>
