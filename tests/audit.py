@@ -1,5 +1,6 @@
 """Run with python tests/audit.py from this checkout."""
 import os
+import re
 from pathlib import Path
 import subprocess
 from urllib.parse import parse_qs, urlparse
@@ -17,6 +18,20 @@ try:
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto('http://127.0.0.1:4214/audit.html')
 
+        expect(page.locator('#flex')).to_be_visible()
+        page.evaluate('() => {window.print = () => window.printed = true}')
+        page.fill('[name=usual]', '-1')
+        page.click('#print')
+        assert not page.evaluate('window.printed')
+        page.fill('[name=usual]', '83')
+        page.click('#print')
+        assert page.evaluate('window.printed')
+        page.emulate_media(media='print')
+        expect(page.locator('#paper')).to_contain_text('14:00 solar time')
+        assert page.pdf().startswith(b'%PDF')
+        page.emulate_media(media='screen')
+        page.select_option('#hour','15')
+        expect(page.locator('[name=usual]')).to_have_value('')
         moves = 0
         for i in range(5):
             page.select_option('#site', str(i))
@@ -31,9 +46,16 @@ try:
                     params = parse_qs(urlparse(page.get_attribute('#route', 'href')).query)
                     pits = params['plant'][0].split(',')
                     assert len(set(pits)) == 6
+                    flex = parse_qs(urlparse(page.get_attribute('#flexPlan','href')).query)
+                    assert len(set(flex['plant'][0].split(','))) == 6
+                    assert page.locator('#times tr').count() == 3
+                    loss, day, bell = map(float, re.findall(r'([0-9.]+) m ',page.inner_text('#choice')))
+                    assert loss <= min(day, bell)
                     if i == 4:
+                        assert flex['blocked'] == ['116'] and '116' not in flex['plant'][0].split(',')
                         assert params['blocked'] == ['116'] and '116' not in pits
         assert 0 < moves < 30, moves
+        fixed = page.inner_text('#choice')
         saved = page.inner_text('#trade')
         page.goto(page.get_attribute('#share', 'href'))
         page.reload()
@@ -41,6 +63,7 @@ try:
         expect(page.locator('#hour')).to_have_value('17.5')
         expect(page.locator('#site')).to_have_value('4')
         expect(page.locator('#trade')).to_have_text(saved)
+        expect(page.locator('#choice')).to_have_text(fixed)
 
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors, errors

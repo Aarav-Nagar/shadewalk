@@ -17,8 +17,20 @@ i{display:block;height:12px;background:#347455;margin:4px 0 14px}i:last-child{ba
 section{margin-top:1.4rem;padding:1rem;background:#eaf0df;border-left:4px solid #347455}
 h2{font:normal 1.65rem Georgia,serif;margin:0}
 #decision{font-weight:650}#note{font-size:.9rem;margin-bottom:0}
+table{width:100%;border-collapse:collapse;font-size:clamp(.8rem,3vw,1rem);font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:.4rem 0;border-bottom:1px solid #bacab4}
+th:first-child{text-align:left}td:last-child{font-weight:bold}
+#flex{border-top:1px solid #347455;margin-top:1rem;padding-top:1rem}
+#field{border-top:1px solid #87998a;margin-top:1rem;padding-top:1rem}
+#field input{display:block;width:100%;font:inherit;padding:.4rem;margin:.2rem 0 .65rem}
+#paper{overflow-wrap:anywhere;display:none}
+@media print{
+ main{max-width:none;border:none;margin:0;padding:0;font-size:11pt}
+ main>:not(section),section>:not(#flex,#note),#flex>a,#flex>details,#field button,#privacy{display:none}
+ #paper{display:block}section,#flex{padding:0;border:none;margin:0}#field input{border:0;border-bottom:1px solid}
+}
 </style><main><small>SHADEWALK / STREET TREE FIELD NOTES</small>
-<h1>Did the search miss a better plan?</h1>
+<h1>Where should six trees go if the school bell changes?</h1>
 <p>Six mature willow oaks. One July walk. Compare the app’s recommendation with every six-pit layout allowed by the model’s spacing rule. In one hypothetical Tucson case, a utility crew rules out W16. <a href="#question">Test the walk home from school</a>.</p>
 <label>Choose a block<select id="site"></select></label>
 <p>Share of walking time moved into shade · scale 0–40%</p>
@@ -32,6 +44,25 @@ h2{font:normal 1.65rem Georgia,serif;margin:0}
 <label>Half hour in solar time (not local clock time)<select id="hour"></select></label>
 <div role="status"><p id="decision"></p><p id="trade"></p></div>
 <a id="route" href="./">Inspect these six pits in the all-day model</a>
+<div id="flex" hidden>
+<p id="paper"></p><h2>One layout for three bell times</h2>
+<p>What if dismissal moves 30 minutes earlier or later? Each column keeps the same trees in place. Compare new shade for each half hour.</p>
+<table><thead><tr><th>Start</th><th>All day</th><th>One bell</th><th>Flexible</th></tr></thead><tbody id="times"></tbody></table>
+<p id="choice" role="status"></p>
+<a id="flexPlan">Inspect the flexible layout in 3D</a>
+<details><summary>How we chose the layout</summary>
+<p>We shortlist the all-day winner and plans found for each bell time and all three together. At each time we measure how far each layout falls behind the best on that list. We minimize the largest shortfall, breaking ties in favor of all-day shade. Other layouts may do better.</p></details>
+<form id="field" autocomplete="off">
+<strong>School walk · field check</strong>
+<p id="privacy">Record observed counts on this sidewalk. Leave unknowns blank. Notes stay in this tab and clear when you change the scenario.</p>
+<label>Survey date and local bell time<input name="when" maxlength="48"></label>
+<label>Walkers at the early bell<input name="early" type="number" min="0" step="1"></label>
+<label>Walkers at the usual bell<input name="usual" type="number" min="0" step="1"></label>
+<label>Walkers at the late bell<input name="late" type="number" min="0" step="1"></label>
+<label>Pits requiring access or utility checks<input name="access" maxlength="48"></label>
+<button type="button" id="print">Print proposed layout and field sheet</button>
+</form>
+</div>
 <p id="note">One July day, with mature trees. Distances count only new shade beyond buildings, sampled about every 2 m at the half hour’s midpoint. This route search can miss better layouts. Check actual dismissal traffic and planting access on site.</p>
 </section>
 <p><a id="share">Share this block, sidewalk and time</a></p>
@@ -55,7 +86,7 @@ site.selectedIndex=Math.max(0,rows.findIndex(r=>key(r)===query.get('block')));
 let current, ticket=0;
 async function draw(){
  const version=++ticket;
- current=null; $('decision').textContent='Calculating the route…'; $('trade').textContent='';
+ current=null; $('flex').hidden=true; $('decision').textContent='Calculating the route…'; $('trade').textContent='';
  $('route').hidden=true; $('share').hidden=true; side.disabled=true;
  const r=rows[site.selectedIndex];
  bars.replaceChildren();
@@ -79,6 +110,8 @@ async function draw(){
    if(version===ticket)$('decision').textContent='Could not load this block. Reload to retry.';
  }
 }
+$('field').onsubmit=e=>e.preventDefault();
+$('print').onclick=()=>{if($('field').reportValidity())window.print()};
 function route(){
  if(!current)return;
  const {block,r,settings,day}=current, from=Number(hour.value);
@@ -94,7 +127,29 @@ function route(){
  $('trade').textContent=useNew?'Move '+base.filter(p=>!chosen.includes(p)).map(p=>p.label).join(', ')+' to '+chosen.filter(p=>!base.includes(p)).map(p=>p.label).join(', ')+'. Across both sidewalks from 09:00 to 18:00, that gives up '+(100*cost).toFixed(2)+' percentage points of shade.':'Pits: '+r.witness.join(', ')+'.';
  const plan=new URL(r.url);plan.searchParams.set('plant',chosen.map(p=>p.id).join(','));
  $('route').href=plan;$('route').hidden=false;
+ const times=[from-.5,from,from+.5];
+ const windowModel=(at,duration=.5)=>buildBlock(block,{...settings,from:at,to:at+duration,footA:1-Number(side.value)});
+ const bins=[windowModel(times[0]),model,windowModel(times[2])];
+ const layouts=[base.map(p=>p.id),chosen.map(p=>p.id),
+   ...[bins[0],bins[2],windowModel(times[0],1.5)].map(m=>comparePlans(m).chosen)];
+ // Cover indices are local to a model. Only pit IDs carry over between times.
+ const plans=layouts.filter(ids=>ids.length===6).map(ids=>{
+   const rate=m=>value(m,m.candidates.filter(p=>ids.includes(p.id)));
+   return {ids,shade:bins.map(rate),day:rate(day)};
+ });
+ const targets=times.map((_,i)=>Math.max(...plans.map(p=>p.shade[i])));
+ for(const p of plans)p.loss=Math.max(...targets.map((goal,i)=>goal-p.shade[i]));
+ const best=plans.reduce((a,b)=>Math.abs(a.loss-b.loss)<1e-10?(a.day>=b.day?a:b):a.loss<b.loss?a:b);
+ $('times').innerHTML=times.map((t,i)=>'<tr><th scope="row">'+clock(t)+'</th>'+
+   [plans[0],plans[1],best].map(p=>'<td>'+metres(p.shade[i])+'</td>').join('')+'</tr>').join('');
+ const labels=model.candidates.filter(p=>best.ids.includes(p.id)).map(p=>p.label);
+ $('choice').textContent=(Math.max(...targets)<1e-10?'No plan on the shortlist adds shade at these times. Keep the all-day pits: ':'Flexible pits: ')+labels.join(', ')+
+   '. Worst shortfall: '+metres(best.loss)+' versus '+metres(plans[0].loss)+' for the all-day plan and '+metres(plans[1].loss)+' for one bell. All-day cost: '+(100*Math.max(0,r.best-best.day)).toFixed(2)+' percentage points of shade.';
+ const flexible=new URL(r.url);flexible.searchParams.set('plant',best.ids.join(','));
+ $('flexPlan').href=flexible;$('flex').hidden=false;
  const url=new URL(location.href);url.search=new URLSearchParams({block:key(r),side:side.value,hour:hour.value});
+ $('field').reset();
+ $('paper').textContent='Shadewalk · Six mature willow oaks · '+site.selectedOptions[0].text+' · '+side.selectedOptions[0].text+' · '+clock(from)+' solar time · '+url.href;
  history.replaceState(null,'',url);$('share').href=url;$('share').hidden=false;
 }
 site.onchange=draw; side.onchange=hour.onchange=route;draw();
