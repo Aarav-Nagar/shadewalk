@@ -1,4 +1,7 @@
-"""Run with Playwright installed: python tests/browser.py <screenshot folder>."""
+"""Run with Playwright installed: python tests/browser.py <screenshot folder> [main or a block id].
+
+With no part named, everything runs in turn. Parts can run at the same time, each with its own PORT.
+"""
 import base64
 import json
 import os
@@ -12,11 +15,14 @@ from playwright.sync_api import expect, sync_playwright
 root = pathlib.Path(__file__).resolve().parents[1]
 BLOCKS = [b['id'] for b in json.loads((root / 'docs/blocks/index.json').read_text())]
 results = {b['id']: b for b in json.loads((root / 'eval/results.json').read_text())['realBlocks']}
+part = sys.argv[2] if len(sys.argv) > 2 else 'all'
+assert part in ('all', 'main', *BLOCKS), part
+port = os.environ.get('PORT', '4191')
 out = pathlib.Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
-url = 'http://127.0.0.1:4191/'
+url = f'http://127.0.0.1:{port}/'
 server = subprocess.Popen(
-    ['node', 'serve.mjs'], cwd=root, env={**os.environ, 'PORT': '4191'},
+    ['node', 'serve.mjs'], cwd=root, env={**os.environ, 'PORT': port},
     stdout=subprocess.PIPE, text=True,
 )
 
@@ -84,7 +90,7 @@ SHADOW_CHECK = """async ([shot, hour]) => {
 
 
 try:
-    assert server.stdout.readline().strip() == 'http://127.0.0.1:4191'
+    assert server.stdout.readline().strip() == f'http://127.0.0.1:{port}'
     assert urllib.request.urlopen(url).status == 200
     with sync_playwright() as p:
         exe = pathlib.Path(os.environ.get('LOCALAPPDATA', '')) / 'ms-playwright/chromium-1255/chrome-win64/chrome.exe'
@@ -101,7 +107,7 @@ try:
             page.on('response', lambda r: r.status >= 400 and errors.append(f'{r.status} {r.url}'))
             return context, page
 
-        for width, height in [(1440, 900), (820, 1100), (390, 844)]:
+        for width, height in [(1440, 900), (820, 1100), (390, 844)] if part in ('all', 'main') else []:
             context, page = open_page(width, height, reduced_motion='reduce')
             page.goto(url + '?block=phoenix-adams')
             expect(page.locator('#viewport')).to_have_attribute('data-view', '3d')
@@ -197,7 +203,7 @@ try:
                 assert b'/Count 1' in pdf
             context.close()
 
-        for block in BLOCKS:
+        for block in BLOCKS if part == 'all' else [b for b in BLOCKS if b == part]:
             report = results[block]
             # First views and revealed views of every block, and the numbers on screen match the evaluation.
             for width, height in [(1440, 900), (820, 1100), (390, 844)]:
@@ -258,6 +264,12 @@ try:
             assert b'/Count 1' in pdf, block
             (out / f'{block}-print.pdf').write_bytes(pdf)
             context.close()
+
+        if part in BLOCKS:
+            assert not errors, errors
+            browser.close()
+            print('Browser checks passed for', part)
+            sys.exit()
 
         # The city links work from the keyboard and keep species, budget and time.
         context, page = open_page(1440, 900, reduced_motion='reduce')

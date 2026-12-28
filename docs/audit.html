@@ -1,98 +1,144 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shadewalk | Six-tree audit</title><link rel="icon" href="data:,">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shadewalk: the bell can move, the trees can't</title>
+<meta name="description" content="Plan six street trees for a school walk when nobody knows the dismissal time yet.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='6' r='5.5' fill='%232f7d46'/%3E%3Cpath d='M7 10h2v6H7z' fill='%231d1b52'/%3E%3C/svg%3E">
+<link rel="preload" href="./vendor/overpass.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-*{box-sizing:border-box}body{margin:0;line-height:1.5;font-family:system-ui,sans-serif;color:#172f38;background:#f6f4ec}
-main{max-width:760px;padding:clamp(18px,4vw,42px);margin:4vh auto}
-h1{font:normal clamp(30px,5vw,48px)/1.07 Georgia,serif;margin:.6em 0}
-button,select,input{font:inherit;padding:10px;border:1px solid currentColor;background:white;color:inherit;max-width:100%}
-button,select{cursor:pointer}a{color:inherit;text-underline-offset:4px}button:hover,button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
-footer{margin-top:24px;font-size:.86rem;border-top:1px solid;padding-top:14px}small{font:700 .8rem monospace;letter-spacing:.07em}
-
-body{background:#e7ebdb;color:#163f36}main{background:#fcfcf5;border:1px solid #87998a}
-#bars{background:repeating-linear-gradient(90deg,#e7eadf 0 1px,transparent 1px 25%);padding:.5rem 0}
-i{display:block;height:12px;background:#347455;margin:4px 0 14px}i:last-child{background:#a6461d}
-#plan{display:inline-block;background:#163f36;color:white;padding:12px 18px}select{display:block;width:100%;margin:10px 0}
-
-section{margin-top:1.4rem;padding:1rem;background:#eaf0df;border-left:4px solid #347455}
-h2{font:normal 1.65rem Georgia,serif;margin:0}
-#decision{font-weight:650}#note{font-size:.9rem;margin-bottom:0}
-table{width:100%;border-collapse:collapse;font-size:clamp(.8rem,3vw,1rem);font-variant-numeric:tabular-nums}
-td,th{text-align:right;padding:.4rem 0;border-bottom:1px solid #bacab4}
-th:first-child{text-align:left}td:last-child{font-weight:bold}
-#flex{border-top:1px solid #347455;margin-top:1rem;padding-top:1rem}
-#field{border-top:1px solid #87998a;margin-top:1rem;padding-top:1rem}
-#field input{display:block;width:100%;font:inherit;padding:.4rem;margin:.2rem 0 .65rem}
-#paper{overflow-wrap:anywhere;display:none}
-@media print{
- main{max-width:none;border:none;margin:0;padding:0;font-size:11pt}
- main>:not(section),section>:not(#flex,#note),#flex>a,#flex>details,#field button,#privacy{display:none}
- #paper{display:block}section,#flex{padding:0;border:none;margin:0}#field input{border:0;border-bottom:1px solid}
+@font-face{font-family:Overpass;src:url('./vendor/overpass.woff2') format('woff2');font-weight:100 900;font-display:swap}
+:root{--sky:#f3ecda;--paper:#faf6ed;--cream:#f3ebd7;--ink:#1d1b42;--soft:#484569;--line:#c9bd9f;--violet:#3e398f;--tree:#266d3e;--sun:#f0a14f;--wall:#8b88b6;--white:#fcf8ef;--sign:#1a5140}
+*{box-sizing:border-box}body{margin:0;background:var(--sky);color:var(--ink);font:500 17px/1.45 Overpass,system-ui,sans-serif}
+.wrap{max-width:1160px;margin:auto;padding:16px 16px 40px}
+h1,h2,p{margin:0}h1,h2{font-weight:850;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,52px);line-height:1}h2{font-size:26px;line-height:1.1}
+a{color:inherit;font-weight:700;text-underline-offset:3px}a:hover{color:var(--violet)}
+button,select,input{font:inherit;color:inherit;max-width:100%}button,select{cursor:pointer}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-bottom:22px;font-size:16px}
+.sign{background:var(--sign);color:#fff;border-radius:4px;padding:7px 12px 5px;box-shadow:inset 0 0 0 2px var(--sign),inset 0 0 0 3px #d9c37e;text-decoration:none;font-weight:850;margin-right:auto}.sign:hover{color:#fff}
+.lead{max-width:none;margin:10px 0 18px;color:var(--soft);font-size:18px}
+.panel{background:var(--paper);border:2px solid var(--ink);border-radius:4px;box-shadow:3px 3px 0 rgb(29 27 66/.75);padding:18px;min-width:0}
+.where{display:flex;flex-wrap:wrap;gap:10px 14px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.where label{font-size:15px;font-weight:700;flex:1 1 170px;min-width:0}
+select,.field input{display:block;width:100%;min-height:44px;padding:8px 10px;background:var(--white);border:1px solid var(--ink);border-radius:3px;font-weight:500}
+fieldset{border:0;margin:0 0 16px;padding:0;min-width:0}legend{font-weight:850;font-size:20px;padding:0;margin-bottom:8px}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.plans label{position:relative;border:2px solid var(--ink);border-radius:4px;background:var(--cream);padding:10px 12px;cursor:pointer;line-height:1.25}
+.plans input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.plans b{display:block;font-size:18px;font-weight:850}.plans span{font-size:15px;color:var(--soft)}
+.plans label:has(:checked){background:var(--ink);color:#fff2cf}.plans label:has(:checked) span{color:#ddd8ef}
+.plans label:has(:focus-visible){outline:3px solid var(--violet);outline-offset:2px}
+.street{display:grid;grid-template-columns:86px minmax(0,1fr) 82px;gap:8px 12px;align-items:center}
+.street svg{display:block;width:100%}.street #map{grid-column:2;grid-row:1;height:auto;border-radius:3px;background:#efb78a}
+.street time{grid-column:1;font-weight:850;font-size:19px}.street output{grid-column:3;font-weight:850;font-size:19px;text-align:right;font-variant-numeric:tabular-nums}
+.street>*{grid-row:var(--row)}.street .strip{grid-column:2;height:32px;border:1px solid var(--ink);border-radius:2px}
+.pit{fill:#fff3cf;stroke:var(--ink);stroke-width:.2}.crown{fill:var(--tree);fill-opacity:.86;stroke:#143f25;stroke-width:.3}
+.tag{font-size:1.9px;font-weight:850;fill:#fff;text-anchor:middle}.name{font-size:1.7px;font-weight:700;fill:#fff}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0 98px;font-size:15px;color:var(--soft)}
+.key i{display:inline-block;width:14px;height:14px;border:1px solid var(--ink);margin-right:6px;vertical-align:-2px}
+#story{font-size:21px;line-height:1.3;font-weight:700;margin:14px 0 6px;max-width:58ch}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin:20px 0;align-items:start}
+.two p,.audit p{margin-top:10px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:7px 0;border-bottom:1px solid var(--line)}th:first-child{text-align:left}td:last-child{font-weight:850}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700}
+.field label{display:block;margin-top:10px;font-size:16px;font-weight:700}.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+#print{margin-top:14px;min-height:46px;padding:8px 16px;background:var(--violet);color:#fff;border:0;border-radius:3px;font-weight:850;box-shadow:0 3px 0 var(--ink)}
+.blocks{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.blocks button{min-height:44px;padding:6px 14px;background:var(--white);border:1px solid var(--ink);border-radius:3px;font-weight:700}
+.blocks button[aria-pressed=true]{background:var(--ink);color:#fff2cf}
+.bar{display:grid;grid-template-columns:230px minmax(0,1fr) 72px;gap:4px 12px;align-items:center;margin:6px 0}
+.bar i{display:block;height:20px;background:var(--wall);border:1px solid var(--ink)}.bar:last-child i{background:var(--tree)}.bar b{text-align:right;font-variant-numeric:tabular-nums}
+#finding{font-size:19px;font-weight:700}.small{font-size:15px;color:var(--soft)}#paper{display:none}
+@media(max-width:720px){
+ .two,.plans{grid-template-columns:minmax(0,1fr)}.plans{gap:8px}.panel{padding:13px}
+ .street{grid-template-columns:1fr auto;gap:4px 10px}.street>*,.street #map{grid-row:auto}.street #map,.street .strip{grid-column:1/-1}.street output{grid-column:2}.street .strip{margin-bottom:6px}
+ .key{margin-left:0}.tag{font-size:3px}.name{font-size:2.9px}.crown{stroke-width:.5}
+ .bar{grid-template-columns:minmax(0,1fr) auto}.bar i{grid-column:1/-1;grid-row:2}
 }
-</style><main><small>SHADEWALK / STREET TREE FIELD NOTES</small>
-<h1>Where should six trees go if the school bell changes?</h1>
-<p>Six mature willow oaks. One July walk. Compare the app’s recommendation with every six-pit layout allowed by the model’s spacing rule. In one hypothetical Tucson case, a utility crew rules out W16. <a href="#question">Test the walk home from school</a>.</p>
-<label>Choose a block<select id="site"></select></label>
-<p>Share of walking time moved into shade · scale 0–40%</p>
-<div id="bars"></div><p id="finding" role="status"></p>
-<a id="plan" href="./">Walk the best layout in 3D</a>
-<p>Equal foot traffic on each side. The app keeps the better simple plan if its search loses. These are precomputed model scores, not temperature readings or surveyed sites. <a href="https://github.com/Aarav-Nagar/shadewalk/blob/main/eval/full-blocks.json">Inspect the counts</a>.</p>
-<section aria-labelledby="question">
-<h2 id="question">Would you move the trees for summer school dismissal?</h2>
-<p>Try a summer school group walking on just one sidewalk. Compare the best all-day layout above with a new search for that route.</p>
-<label>Sidewalk<select id="side"></select></label>
-<label>Half hour in solar time (not local clock time)<select id="hour"></select></label>
-<div role="status"><p id="decision"></p><p id="trade"></p></div>
-<a id="route" href="./">Inspect these six pits in the all-day model</a>
+@media print{
+ body{background:#fff;font-size:11pt}.wrap{padding:0}header,h1,.lead,.where,fieldset,.audit,#walk,.links,details,#privacy,#print,footer{display:none}
+ .panel{border:0;box-shadow:none;padding:0}.two{display:block}.street svg,.key i{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #paper{display:block;overflow-wrap:anywhere}.field input{border:0;border-bottom:1px solid}
+}
+</style></head><body><div class="wrap">
+<header><a class="sign" href="./">Shadewalk</a><a href="#audit">Check the app</a><a href="#take">Field sheet</a></header>
+<main>
+<h1>The school bell can move. The trees can't.</h1>
+<p class="lead">Six willow oaks for the walk home in July. Pick what you plant for, then see how much new shade the same trees give if dismissal shifts half an hour either way.</p>
+<section class="panel" aria-label="Planting plan">
+<p id="wait" role="status">Working out the shade…</p>
 <div id="flex" hidden>
-<p id="paper"></p><h2>One layout for three bell times</h2>
-<p>What if dismissal moves 30 minutes earlier or later? Each column keeps the same trees in place. Compare new shade for each half hour.</p>
-<table><thead><tr><th>Start</th><th>All day</th><th>One bell</th><th>Flexible</th></tr></thead><tbody id="times"></tbody></table>
-<p id="choice" role="status"></p>
-<a id="flexPlan">Inspect the flexible layout in 3D</a>
-<details><summary>How we chose the layout</summary>
-<p>We shortlist the all-day winner and plans found for each bell time and all three together. At each time we measure how far each layout falls behind the best on that list. We minimize the largest shortfall, breaking ties in favor of all-day shade. Other layouts may do better.</p></details>
-<form id="field" autocomplete="off">
-<strong>School walk · field check</strong>
-<p id="privacy">Record observed counts on this sidewalk. Leave unknowns blank. Notes stay in this tab and clear when you change the scenario.</p>
-<label>Survey date and local bell time<input name="when" maxlength="48"></label>
-<label>Walkers at the early bell<input name="early" type="number" min="0" step="1"></label>
-<label>Walkers at the usual bell<input name="usual" type="number" min="0" step="1"></label>
-<label>Walkers at the late bell<input name="late" type="number" min="0" step="1"></label>
-<label>Pits requiring access or utility checks<input name="access" maxlength="48"></label>
-<button type="button" id="print">Print proposed layout and field sheet</button>
-</form>
+<p id="paper"></p>
+<fieldset><legend>Plant six trees on <span id="place"></span> for…</legend><div class="plans">
+<label><input type="radio" name="plan" value="bell" checked><b id="bellName"></b><span id="bellLoss"></span></label>
+<label><input type="radio" name="plan" value="day"><b>All day, both sidewalks</b><span id="dayLoss"></span></label>
+<label><input type="radio" name="plan" value="flex"><b>All three bells</b><span id="flexLoss"></span></label>
+</div></fieldset>
+<div class="street" id="street"></div>
+<p class="key"><span><i style="background:var(--tree)"></i>new shade from your trees</span><span><i style="background:var(--wall)"></i>already shaded by buildings</span><span><i style="background:var(--sun)"></i>still in sun</span><span>Tree circles are drawn smaller than full crowns.</span></p>
+<p id="story" role="status"></p>
+<p class="links"><a id="walk" href="./">Walk these six trees in 3D</a> &nbsp; <a id="share">Link to this plan</a></p>
 </div>
-<p id="note">One July day, with mature trees. Distances count only new shade beyond buildings, sampled about every 2 m at the half hour’s midpoint. This route search can miss better layouts. Check actual dismissal traffic and planting access on site.</p>
+<div class="where"><label>Block<select id="site"></select></label><label>Walk home on the<select id="side"></select></label><label>Usual bell (solar time)<select id="hour"></select></label></div>
 </section>
-<p><a id="share">Share this block, sidewalk and time</a></p>
-<footer>Built with AI assistance. <a href="./">Open Shadewalk</a></footer></main>
+<div class="two" id="more" hidden>
+<section class="panel"><h2>Every bell, every plan</h2>
+<p class="small">Metres of new shade along the walk.</p>
+<table><thead><tr><th>Bell</th><th>All day</th><th>One bell</th><th>All three</th></tr></thead><tbody id="times"></tbody></table>
+<p id="choice"></p>
+<details><summary>If the bell never moves</summary><p id="decision"></p><p id="trade"></p></details>
+<details><summary>How the plan is chosen</summary><p>We shortlist the all-day winner and the plans found for each bell and for all three together. At each bell we measure how far each plan falls behind the best on that list, then keep the plan whose largest shortfall is smallest. Ties go to more all-day shade. The search can miss better plans.</p></details>
+</section>
+<section class="panel" id="take"><h2>Before anyone digs</h2>
+<form id="field" class="field" autocomplete="off">
+<p id="privacy">The model knows sun and buildings. It does not know how many kids walk here or what is under the pavement. Count and check, then print this with the plan you picked. Notes stay in this tab and clear when you change the walk.</p>
+<label>Survey date and local bell time<input name="when" maxlength="48"></label>
+<div class="counts"><label>Walkers, early bell<input name="early" type="number" min="0" step="1"></label>
+<label>Walkers, usual bell<input name="usual" type="number" min="0" step="1"></label>
+<label>Walkers, late bell<input name="late" type="number" min="0" step="1"></label></div>
+<label>Pits with access or utility problems<input name="access" maxlength="48"></label>
+<button type="button" id="print">Print this plan and field sheet</button>
+</form></section></div>
+<section class="panel audit" id="audit"><h2>Did Shadewalk's own plan miss anything?</h2>
+<p>We scored every six-pit layout the spacing rule allows, not just the ones its search found. Pick a block.</p>
+<div class="blocks" id="blocks"></div>
+<p id="finding" role="status"></p>
+<div id="bars"></div>
+<p><a id="plan" href="./">Walk the best layout in 3D</a></p>
+<p class="small">Share of walking time moved into shade from 09:00 to 18:00, with equal foot traffic on each side. "W16 blocked" imagines a utility crew ruling out one Tucson pit. <a href="https://github.com/Aarav-Nagar/shadewalk/blob/main/eval/full-blocks.json">All the counts</a></p></section>
+</main>
+<footer><p class="small" style="margin-top:20px">One mid-July day, mature trees, modeled scores rather than temperature readings. New shade excludes shade from buildings and is sampled about every 2 m at the middle of each half hour. Building outlines © OpenStreetMap contributors. Built with AI assistance.</p></footer></div>
 <script type="module">
 
-import {buildBlock,comparePlans,sampleBlock,spacingFor,streetFrame} from './block-model.js';
+import {buildBlock,comparePlans,exposure,sampleBlock,spacingFor,streetFrame} from './block-model.js';
 import {value} from './engine.js';
 import {species} from './species.js';
 const $=id=>document.getElementById(id), oak=species.find(s=>s.id==='willow-oak');
 const side=$('side'), hour=$('hour'), query=new URLSearchParams(location.search);
+const bell=h=>(Math.floor(h-1)%12+1)+':'+(h%1?'30':'00')+(h<12?' am':' pm');
 const clock=h=>Math.floor(h)+':'+(h%1?'30':'00');
-for(let h=12;h<18;h+=.5)hour.add(new Option(clock(h)+' – '+clock(h+.5),h));
+for(let h=12;h<18;h+=.5)hour.add(new Option(bell(h),h));
 hour.value=query.get('hour')||'14';
 if(!hour.value)hour.value='14';
 const rows=await (await fetch('audit.json')).json();
 const site=document.querySelector('#site'), bars=document.querySelector('#bars');
-rows.forEach((r,i)=>site.add(new Option(['Tucson · Stone','Austin · Congress','Los Angeles · Spring','Phoenix · Adams','Tucson · W16 blocked'][i],i)));
+rows.forEach((r,i)=>site.add(new Option(['Tucson, Stone Avenue','Austin, Congress Avenue','Los Angeles, Spring Street','Phoenix, Adams Street','Tucson, W16 blocked'][i],i)));
 const key=r=>[r.id,...r.blocked].join('-');
 site.selectedIndex=Math.max(0,rows.findIndex(r=>key(r)===query.get('block')));
-let current, ticket=0;
+rows.forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.textContent=site.options[i].text;b.onclick=()=>{site.value=i;draw()};$('blocks').append(b)});
+const picked=()=>document.querySelector('[name=plan]:checked').value;
+const wanted=document.querySelector('[name=plan][value="'+(['day','flex'].includes(query.get('plan'))?query.get('plan'):'bell')+'"]');wanted.checked=true;
+let current, shown, ticket=0;
 async function draw(){
  const version=++ticket;
- current=null; $('flex').hidden=true; $('decision').textContent='Calculating the route…'; $('trade').textContent='';
- $('route').hidden=true; $('share').hidden=true; side.disabled=true;
+ current=null; $('flex').hidden=$('more').hidden=true;$('wait').hidden=false;$('wait').textContent='Working out the shade…';side.disabled=true;
+ [...$('blocks').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===site.selectedIndex));
  const r=rows[site.selectedIndex];
  bars.replaceChildren();
  for(const [key,label] of [['both','Even on both sides'],['one','Even on the better side'],['search','Search alone'],['best','Best by enumeration']]){
-   const bar=document.createElement('i');bar.style.width=r[key]*250+'%';
-   bars.append(label+(key!=='best'&&r[key]===r.shown?' (shown in app)':'')+' · '+(100*r[key]).toFixed(2)+'%',bar);
+   const bar=document.createElement('div');bar.className='bar';
+   bar.innerHTML='<span>'+label+(key!=='best'&&r[key]===r.shown?' (shown in app)':'')+'</span><i style="width:'+r[key]*250+'%"></i><b>'+(100*r[key]).toFixed(2)+'%</b>';
+   bars.append(bar);
  }
  document.querySelector('#finding').textContent=(r.blocked.length?'Blocking W16 costs '+((rows[0].best-r.best)*100).toFixed(2)+' percentage points of shade compared with the unrestricted optimum. ':'')+r.better.toLocaleString('en-US')+' of '+r.layouts.toLocaleString('en-US')+' layouts '+(r.better===1?'beats':'beat')+' the app’s displayed plan. Best gain over that plan: '+((r.best-r.shown)*100).toFixed(2)+' percentage points. One best layout: '+r.witness.join(', ')+'.';
  $('plan').href=r.url;
@@ -103,11 +149,11 @@ async function draw(){
    const settings={trees:6,crown:oak.crown,treeHeight:oak.treeHeight,spacing:spacingFor(oak),blocked:r.blocked.map(label=>pits.find(p=>p.label===label).id)};
    current={block,r,settings,day:buildBlock(block,settings)};
    const prior=side.value||query.get('side');
-   side.replaceChildren(...streetFrame(block).sides.map((name,i)=>new Option(name+' · '+block.street,i)));
+   side.replaceChildren(...streetFrame(block).sides.map((name,i)=>new Option(name+' sidewalk, '+block.street,i)));
    side.value=prior==='1'?'1':'0';side.disabled=false;
    route();
  }catch{
-   if(version===ticket)$('decision').textContent='Could not load this block. Reload to retry.';
+   if(version===ticket)$('wait').textContent='Could not load this block. Reload to retry.';
  }
 }
 $('field').onsubmit=e=>e.preventDefault();
@@ -125,8 +171,6 @@ function route(){
  const cost=Math.max(0,r.best-value(day,day.candidates.filter(p=>chosen.some(c=>c.id===p.id))));
  $('decision').textContent=useNew?'New shade rises from '+metres(score)+' to '+metres(found.best)+' on a '+metres(1)+' walk.':score<1e-10?'No six-tree plan found adds shade on this walk at this hour. Try another time or sidewalk.':'Keep the all-day layout. It adds '+metres(score)+' of shade on a '+metres(1)+' walk. The route search found no gain.';
  $('trade').textContent=useNew?'Move '+base.filter(p=>!chosen.includes(p)).map(p=>p.label).join(', ')+' to '+chosen.filter(p=>!base.includes(p)).map(p=>p.label).join(', ')+'. Across both sidewalks from 09:00 to 18:00, that gives up '+(100*cost).toFixed(2)+' percentage points of shade.':'Pits: '+r.witness.join(', ')+'.';
- const plan=new URL(r.url);plan.searchParams.set('plant',chosen.map(p=>p.id).join(','));
- $('route').href=plan;$('route').hidden=false;
  const times=[from-.5,from,from+.5];
  const windowModel=(at,duration=.5)=>buildBlock(block,{...settings,from:at,to:at+duration,footA:1-Number(side.value)});
  const bins=[windowModel(times[0]),model,windowModel(times[2])];
@@ -140,18 +184,51 @@ function route(){
  const targets=times.map((_,i)=>Math.max(...plans.map(p=>p.shade[i])));
  for(const p of plans)p.loss=Math.max(...targets.map((goal,i)=>goal-p.shade[i]));
  const best=plans.reduce((a,b)=>Math.abs(a.loss-b.loss)<1e-10?(a.day>=b.day?a:b):a.loss<b.loss?a:b);
- $('times').innerHTML=times.map((t,i)=>'<tr><th scope="row">'+clock(t)+'</th>'+
+ $('times').innerHTML=times.map((t,i)=>'<tr><th scope="row">'+bell(t)+'</th>'+
    [plans[0],plans[1],best].map(p=>'<td>'+metres(p.shade[i])+'</td>').join('')+'</tr>').join('');
  const labels=model.candidates.filter(p=>best.ids.includes(p.id)).map(p=>p.label);
- $('choice').textContent=(Math.max(...targets)<1e-10?'No plan on the shortlist adds shade at these times. Keep the all-day pits: ':'Flexible pits: ')+labels.join(', ')+
+ $('choice').textContent=(Math.max(...targets)<1e-10?'No plan on the shortlist adds shade at these times. Keep the all-day pits: ':'Pits for all three bells: ')+labels.join(', ')+
    '. Worst shortfall: '+metres(best.loss)+' versus '+metres(plans[0].loss)+' for the all-day plan and '+metres(plans[1].loss)+' for one bell. All-day cost: '+(100*Math.max(0,r.best-best.day)).toFixed(2)+' percentage points of shade.';
- const flexible=new URL(r.url);flexible.searchParams.set('plant',best.ids.join(','));
- $('flexPlan').href=flexible;$('flex').hidden=false;
- const url=new URL(location.href);url.search=new URLSearchParams({block:key(r),side:side.value,hour:hour.value});
+ const short=p=>p.loss<.05/length?'Matches the best plan at every bell':'Up to '+metres(p.loss)+' short of the best plan';
+ $('place').textContent=block.street+', '+site.selectedOptions[0].text.split(',')[0]+(r.blocked.length?' (W16 blocked)':'');
+ $('bellName').textContent='Only the '+bell(from)+' bell';
+ $('bellLoss').textContent=short(plans[1]);$('dayLoss').textContent=short(plans[0]);$('flexLoss').textContent=short(best);
+ shown={block,r,bins,times,targets,metres,length,from,plans:{day:plans[0],bell:plans[1],flex:best}};
  $('field').reset();
- $('paper').textContent='Shadewalk · Six mature willow oaks · '+site.selectedOptions[0].text+' · '+side.selectedOptions[0].text+' · '+clock(from)+' solar time · '+url.href;
- history.replaceState(null,'',url);$('share').href=url;$('share').hidden=false;
+ $('wait').hidden=true;$('flex').hidden=$('more').hidden=false;
+ paint();
 }
+// Street coordinates in metres: u runs along the block, v runs across it.
+function paint(){
+ const {block,r,bins,times,targets,metres,from,plans}=shown, plan=plans[picked()], walk=Number(side.value);
+ const f=streetFrame(block), [ax,ay]=block.sidewalks[0].points[0];
+ const uv=(x,y)=>[(x-ax)*f.dx+(y-ay)*f.dy,(y-ay)*f.dx-(x-ax)*f.dy];
+ const ends=block.sidewalks.map(s=>s.points.map(p=>uv(...p))), wide=f.length, far=Math.max(...ends[1].map(p=>p[1]));
+ const poly=points=>points.map(p=>p.map(n=>n.toFixed(2)).join()).join(' ');
+ const trees=bins[0].candidates.filter(p=>plan.ids.includes(p.id));
+ let map='<svg id="map" role="img" aria-label="Street map with trees at '+trees.map(p=>p.label).join(', ')+'" viewBox="0 -5 '+wide+' '+(far+10)+'"><rect y="0" width="'+wide+'" height="'+far+'" fill="#55527e"/><path d="M0 '+far/2+'H'+wide+'" stroke="#e9e2f5" stroke-width=".3" stroke-dasharray="3 3"/>';
+ for(const b of block.buildings)map+='<polygon points="'+poly(b.outline.map(p=>uv(...p)))+'" fill="'+(b.roof?'#b5b1d0':'#d9956a')+'" stroke="#1d1b42" stroke-width=".15"/>';
+ ends.forEach((line,i)=>{map+='<polyline points="'+poly(line)+'" fill="none" stroke="'+(i===walk?'#fff3cf':'#cdbfae')+'" stroke-width="4.4"/>'+
+   '<text class="name" x="1.5" y="'+(far/2+(i?2.9:-1))+'">'+(i===walk?'Walk home, ':'')+f.sides[i]+' side '+(i?'↓':'↑')+'</text>'});
+ for(const p of bins[0].candidates){const [u,v]=uv(p.x,p.y);if(!trees.includes(p))map+='<rect class="pit" x="'+(u-.7)+'" y="'+(v-.7)+'" width="1.4" height="1.4"/>'}
+ for(const p of trees){const [u,v]=uv(p.x,p.y);map+='<circle class="crown" cx="'+u+'" cy="'+v+'" r="'+oak.crown/2*.62+'"/><text class="tag" x="'+u+'" y="'+(v+.8)+'">'+p.label+'</text>'}
+ $('street').innerHTML=map+'</svg>'+bins.map((m,i)=>{
+   const after=exposure(m,m.candidates.filter(p=>plan.ids.includes(p.id)));
+   let cells='';
+   m.cells.forEach((c,k)=>{if(c.side!==walk)return;const u=uv(c.x,c.y)[0]-c.width/2;
+     cells+='<rect x="'+u+'" width="'+(c.width+.08)+'" height="1" fill="'+(!m.minutes[k]?'#8b88b6':after[k]?'#f0a14f':'#266d3e')+'"/>'});
+   return '<time style="--row:'+(i+2)+'">'+bell(times[i])+'</time><output style="--row:'+(i+2)+'">'+metres(plan.shade[i])+'</output><svg class="strip" style="--row:'+(i+2)+'" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 '+wide+' 1">'+cells+'</svg>';
+ }).join('');
+ const worst=targets.map((goal,i)=>goal-plan.shade[i]).reduce((w,x,i,all)=>x>all[w]+1e-10?i:w,0);
+ $('story').textContent=Math.max(...targets)<1e-10?'No plan we tried adds shade to this walk at these times. Try the other sidewalk or another bell.':
+   plan.loss*shown.length<.05?'At all three bells, this plan matches the best one we found.':
+   'If school lets out at '+bell(times[worst])+', this walk gets '+metres(plan.shade[worst])+' of new shade. The best plan we found for that bell gives '+metres(targets[worst])+'.';
+ const three=new URL(r.url);three.searchParams.set('plant',plan.ids.join(','));$('walk').href=three;
+ const url=new URL(location.href);url.hash='';url.search=new URLSearchParams({block:key(r),side:side.value,hour:hour.value,plan:picked()});
+ $('paper').textContent='Shadewalk · Six mature willow oaks at '+trees.map(p=>p.label).join(', ')+' · '+site.selectedOptions[0].text+' · '+side.selectedOptions[0].text+' · '+clock(from)+' solar time · '+url.href;
+ history.replaceState(null,'',url.search+location.hash);$('share').href=url;
+}
+document.querySelectorAll('[name=plan]').forEach(x=>x.onchange=paint);
 site.onchange=draw; side.onchange=hour.onchange=route;draw();
 
-</script></html>
+</script></body></html>

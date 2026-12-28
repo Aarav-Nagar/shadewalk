@@ -30,6 +30,10 @@ try:
         expect(page.locator('#paper')).to_contain_text('14:00 solar time')
         assert page.pdf().startswith(b'%PDF')
         page.emulate_media(media='screen')
+        # The opening example: planting for one bell loses to planning for all three when the bell moves.
+        expect(page.locator('#bellLoss')).to_contain_text('19.6 m')
+        expect(page.locator('#flexLoss')).to_contain_text('7.8 m')
+        expect(page.locator('#story')).to_contain_text('2:30 pm')
         page.select_option('#hour','15')
         expect(page.locator('[name=usual]')).to_have_value('')
         moves = 0
@@ -40,28 +44,42 @@ try:
                 page.select_option('#side', side)
                 for hour in ['12', '15', '17.5']:
                     page.select_option('#hour', hour)
-                    decision = page.inner_text('#decision')
+                    decision = page.text_content('#decision')
                     assert 'walk' in decision, decision
                     moves += int('rises' in decision)
-                    params = parse_qs(urlparse(page.get_attribute('#route', 'href')).query)
-                    pits = params['plant'][0].split(',')
-                    assert len(set(pits)) == 6
-                    flex = parse_qs(urlparse(page.get_attribute('#flexPlan','href')).query)
-                    assert len(set(flex['plant'][0].split(','))) == 6
+                    plants = {}
+                    for plan in ['day', 'bell', 'flex']:
+                        page.check(f'[name=plan][value={plan}]', force=True)
+                        params = parse_qs(urlparse(page.get_attribute('#walk', 'href')).query)
+                        plants[plan] = params['plant'][0].split(',')
+                        assert len(set(plants[plan])) == 6
+                        assert page.locator('#map .crown').count() == 6
+                        shown = [t.replace(' m', '') for t in page.locator('#street output').all_inner_texts()]
+                        column = {'day': 1, 'bell': 2, 'flex': 3}[plan]
+                        assert shown == page.eval_on_selector_all(
+                            '#times tr', '(rows, c) => rows.map(r => r.cells[c].textContent.replace(" m", ""))', column)
+                        if i == 4:
+                            assert params['blocked'] == ['116'] and '116' not in plants[plan]
                     assert page.locator('#times tr').count() == 3
                     loss, day, bell = map(float, re.findall(r'([0-9.]+) m ',page.inner_text('#choice')))
                     assert loss <= min(day, bell)
-                    if i == 4:
-                        assert flex['blocked'] == ['116'] and '116' not in flex['plant'][0].split(',')
-                        assert params['blocked'] == ['116'] and '116' not in pits
         assert 0 < moves < 30, moves
+        page.click('#blocks button:nth-child(5)')
+        expect(page.locator('#finding')).to_contain_text('0 of 241,088')
+        expect(page.locator('#side')).to_be_enabled()
+        page.click('#blocks button:nth-child(1)')
+        expect(page.locator('#finding')).to_contain_text('7 of 308,914')
+        expect(page.locator('#side')).to_be_enabled()
+        page.click('#blocks button:nth-child(5)')
+        expect(page.locator('#side')).to_be_enabled()
         fixed = page.inner_text('#choice')
-        saved = page.inner_text('#trade')
+        saved = page.text_content('#trade')
         page.goto(page.get_attribute('#share', 'href'))
         page.reload()
         expect(page.locator('#side')).to_have_value('1')
         expect(page.locator('#hour')).to_have_value('17.5')
         expect(page.locator('#site')).to_have_value('4')
+        expect(page.locator('[name=plan][value=flex]')).to_be_checked()
         expect(page.locator('#trade')).to_have_text(saved)
         expect(page.locator('#choice')).to_have_text(fixed)
 
