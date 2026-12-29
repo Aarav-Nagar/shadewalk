@@ -19,6 +19,13 @@ try:
         page.goto('http://127.0.0.1:4214/audit.html')
 
         expect(page.locator('#flex')).to_be_visible()
+        expect(page.locator('#baseline')).to_contain_text('2:45 pm')
+        modelled = re.search(r'in the model shade ([\d.]+) m', page.inner_text('#baseline'))[1]
+        page.fill('#observedShade', modelled)
+        expect(page.locator('#shadeCheck')).to_contain_text('Field minus model: 0.0 m')
+        page.fill('#observedShade', '10000')
+        expect(page.locator('#shadeCheck')).to_be_empty()
+        page.fill('#observedShade', modelled)
         page.evaluate('() => {window.print = () => window.printed = true}')
         page.fill('[name=usual]', '-1')
         page.click('#print')
@@ -28,6 +35,7 @@ try:
         assert page.evaluate('window.printed')
         page.emulate_media(media='print')
         expect(page.locator('#paper')).to_contain_text('2:30 pm local time')
+        expect(page.locator('#shadeCheck')).to_be_visible()
         assert page.pdf().startswith(b'%PDF')
         page.emulate_media(media='screen')
         # The opening example: planting for one bell loses to planning for all three when the bell moves.
@@ -36,6 +44,8 @@ try:
         expect(page.locator('#story')).to_contain_text('2:00 pm')
         page.select_option('#hour','15')
         expect(page.locator('[name=usual]')).to_have_value('')
+        expect(page.locator('#observedShade')).to_have_value('')
+        expect(page.locator('#baseline')).to_contain_text('3:15 pm')
         moves = 0
         no_gain_route = None
         for i in range(5):

@@ -97,6 +97,9 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <div class="counts"><label>Walkers, early bell<input name="early" type="number" min="0" step="1"></label>
 <label>Walkers, usual bell<input name="usual" type="number" min="0" step="1"></label>
 <label>Walkers, late bell<input name="late" type="number" min="0" step="1"></label></div>
+<p id="baseline"></p>
+<label>Metres of existing shade you observe<input id="observedShade" name="shade" type="number" min="0" step="any" inputmode="decimal" aria-describedby="baseline"></label>
+<p id="shadeCheck" role="status"></p>
 <label>Pits with access or utility problems<input name="access" maxlength="48"></label>
 <button type="button" id="print">Print this plan and field sheet</button>
 </form></section></div>
@@ -116,7 +119,7 @@ import {value} from './engine.js';
 import {species} from './species.js';
 const $=id=>document.getElementById(id), oak=species.find(s=>s.id==='willow-oak');
 const side=$('side'), hour=$('hour'), query=new URLSearchParams(location.search);
-const bell=h=>(Math.floor(h-1)%12+1)+':'+(h%1?'30':'00')+(h<12?' am':' pm');
+const bell=h=>(Math.floor(h-1)%12+1)+':'+String((h%1)*60).padStart(2,'0')+(h<12?' am':' pm');
 // The engine runs on solar time. Zone meridian (degrees west) and daylight saving give the wall clock.
 const zones={'tucson-stone':[105,0],'phoenix-adams':[105,0],'austin-congress':[90,1],'la-spring':[120,1]}, SCHOOL_DAY=253;
 const clockShift=block=>{
@@ -164,6 +167,14 @@ async function draw(){
 }
 $('field').onsubmit=e=>e.preventDefault();
 $('print').onclick=()=>{if($('field').reportValidity())window.print()};
+const observedShade=$('observedShade');
+let baselineShade=0;
+observedShade.oninput=()=>{
+ const observed=observedShade.valueAsNumber;
+ $('shadeCheck').textContent=observedShade.validity.valid&&Number.isFinite(observed)
+   ?'Field minus model: '+(observed-baselineShade).toFixed(1)+' m. Check for existing trees, awnings or different weather before relying on this plan.'
+   :'';
+};
 function route(){
  if(!current)return;
  const {block,r,settings,day}=current, from=Number(hour.value), shift=clockShift(block);
@@ -205,6 +216,10 @@ function route(){
  $('bellLoss').textContent=short(plans[1]);$('dayLoss').textContent=short(plans[0]);$('flexLoss').textContent=short(best);
  shown={block,r,bins,times,targets,metres,length,from,plans:{day:plans[0],bell:plans[1],flex:best}};
  $('field').reset();
+ baselineShade=Number((Math.max(0,1-model.before)*length).toFixed(1));
+ observedShade.max=length.toFixed(1);
+ $('baseline').textContent='On a clear September day near '+bell(from+.25)+', estimate how much of this '+metres(1)+' sidewalk is already shaded. Buildings in the model shade '+baselineShade.toFixed(1)+' m. Before planting, note what the model missed.';
+ $('shadeCheck').textContent='';
  $('wait').hidden=true;$('flex').hidden=$('more').hidden=false;
  paint();
 }
