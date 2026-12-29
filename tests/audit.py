@@ -27,13 +27,13 @@ try:
         page.click('#print')
         assert page.evaluate('window.printed')
         page.emulate_media(media='print')
-        expect(page.locator('#paper')).to_contain_text('14:00 solar time')
+        expect(page.locator('#paper')).to_contain_text('2:30 pm local time')
         assert page.pdf().startswith(b'%PDF')
         page.emulate_media(media='screen')
         # The opening example: planting for one bell loses to planning for all three when the bell moves.
-        expect(page.locator('#bellLoss')).to_contain_text('19.6 m')
-        expect(page.locator('#flexLoss')).to_contain_text('7.8 m')
-        expect(page.locator('#story')).to_contain_text('2:30 pm')
+        expect(page.locator('#bellLoss')).to_contain_text('2:00 pm: 19.6 of 47.0 m')
+        expect(page.locator('#flexLoss')).to_contain_text('2:30 pm: 31.4 of 47.0 m')
+        expect(page.locator('#story')).to_contain_text('2:00 pm')
         page.select_option('#hour','15')
         expect(page.locator('[name=usual]')).to_have_value('')
         moves = 0

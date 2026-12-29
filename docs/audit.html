@@ -64,7 +64,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <header><a class="sign" href="./">Shadewalk</a><a href="#audit">Check the app</a><a href="#take">Field sheet</a></header>
 <main>
 <h1>The school bell can move. The trees can't.</h1>
-<p class="lead">Six willow oaks for the walk home in July. Pick what you plant for, then see how much new shade the same trees give if dismissal shifts half an hour either way.</p>
+<p class="lead">Six shade trees for the walk home in early September. Pick which bell you plant for, then see how much new shade the same trees give if dismissal shifts half an hour either way. The trees are drawn full-grown, which takes decades, so they will outlast any bell schedule.</p>
 <section class="panel" aria-label="Planting plan">
 <p id="wait" role="status">Working out the shade…</p>
 <div id="flex" hidden>
@@ -77,9 +77,10 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <div class="street" id="street"></div>
 <p class="key"><span><i style="background:var(--tree)"></i>new shade from your trees</span><span><i style="background:var(--wall)"></i>already shaded by buildings</span><span><i style="background:var(--sun)"></i>still in sun</span><span>Tree circles are drawn smaller than full crowns.</span></p>
 <p id="story" role="status"></p>
-<p class="links"><a id="walk" href="./">Walk these six trees in 3D</a> &nbsp; <a id="share">Link to this plan</a></p>
+<button type="button" id="switchWalk" hidden>Try the other sidewalk</button>
+<p class="links"><a id="walk" href="./">Walk these six trees in 3D</a> (mid-July sun) &nbsp; <a id="share">Link to this plan</a></p>
 </div>
-<div class="where"><label>Block<select id="site"></select></label><label>Walk home on the<select id="side"></select></label><label>Usual bell (solar time)<select id="hour"></select></label></div>
+<div class="where"><label>Block<select id="site"></select></label><label>Walk home on the<select id="side"></select></label><label>Usual bell (local time)<select id="hour"></select></label></div>
 </section>
 <div class="two" id="more" hidden>
 <section class="panel"><h2>Every bell, every plan</h2>
@@ -87,11 +88,11 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <table><thead><tr><th>Bell</th><th>All day</th><th>One bell</th><th>All three</th></tr></thead><tbody id="times"></tbody></table>
 <p id="choice"></p>
 <details><summary>If the bell never moves</summary><p id="decision"></p><p id="trade"></p></details>
-<details><summary>How the plan is chosen</summary><p>We shortlist the all-day winner and the plans found for each bell and for all three together. At each bell we measure how far each plan falls behind the best on that list, then keep the plan whose largest shortfall is smallest. Ties go to more all-day shade. The search can miss better plans.</p></details>
+<details><summary>How the plan is chosen</summary><p>We shortlist the all-day winner and the plans found for each bell and for all three together. At each bell we measure how far each plan falls behind the best on that list, then keep the plan whose largest shortfall is smallest. Ties go to more all-day shade. The search can miss better plans.</p><p id="cost"></p></details>
 </section>
 <section class="panel" id="take"><h2>Before anyone digs</h2>
 <form id="field" class="field" autocomplete="off">
-<p id="privacy">The model knows sun and buildings. It does not know how many kids walk here or what is under the pavement. Count and check, then print this with the plan you picked. Notes stay in this tab and clear when you change the walk.</p>
+<p id="privacy">The model knows sun and buildings. It does not know how many kids walk here or what is under the pavement. It uses willow oak as a stand-in for any big shade tree, so ask your city forester what will grow there. Count and check, then print this with the plan you picked. Notes stay in this tab and clear when you change the walk.</p>
 <label>Survey date and local bell time<input name="when" maxlength="48"></label>
 <div class="counts"><label>Walkers, early bell<input name="early" type="number" min="0" step="1"></label>
 <label>Walkers, usual bell<input name="usual" type="number" min="0" step="1"></label>
@@ -105,9 +106,9 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <p id="finding" role="status"></p>
 <div id="bars"></div>
 <p><a id="plan" href="./">Walk the best layout in 3D</a></p>
-<p class="small">Share of walking time moved into shade from 09:00 to 18:00, with equal foot traffic on each side. "W16 blocked" imagines a utility crew ruling out one Tucson pit. <a href="https://github.com/Aarav-Nagar/shadewalk/blob/main/eval/full-blocks.json">All the counts</a></p></section>
+<p class="small">Share of walking time moved into shade on a mid-July day, 09:00 to 18:00 solar time, with equal foot traffic on each side. "W16 blocked" imagines a utility crew ruling out one Tucson pit. <a href="https://github.com/Aarav-Nagar/shadewalk/blob/main/eval/full-blocks.json">All the counts</a></p></section>
 </main>
-<footer><p class="small" style="margin-top:20px">One mid-July day, mature trees, modeled scores rather than temperature readings. New shade excludes shade from buildings and is sampled about every 2 m at the middle of each half hour. Building outlines © OpenStreetMap contributors. Built with AI assistance.</p></footer></div>
+<footer><p class="small" style="margin-top:20px">Bell times are local clock time on September 10. The all-day plan and the check above use one mid-July day in solar time. Mature trees, modeled scores rather than temperature readings. New shade excludes shade from buildings and is sampled about every 2 m at the middle of each half hour. Building outlines © OpenStreetMap contributors. Built with AI assistance.</p></footer></div>
 <script type="module">
 
 import {buildBlock,comparePlans,exposure,sampleBlock,spacingFor,streetFrame} from './block-model.js';
@@ -116,10 +117,15 @@ import {species} from './species.js';
 const $=id=>document.getElementById(id), oak=species.find(s=>s.id==='willow-oak');
 const side=$('side'), hour=$('hour'), query=new URLSearchParams(location.search);
 const bell=h=>(Math.floor(h-1)%12+1)+':'+(h%1?'30':'00')+(h<12?' am':' pm');
-const clock=h=>Math.floor(h)+':'+(h%1?'30':'00');
+// The engine runs on solar time. Zone meridian (degrees west) and daylight saving give the wall clock.
+const zones={'tucson-stone':[105,0],'phoenix-adams':[105,0],'austin-congress':[90,1],'la-spring':[120,1]}, SCHOOL_DAY=253;
+const clockShift=block=>{
+ const b=2*Math.PI*(SCHOOL_DAY-81)/365, equation=9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b), [meridian,saving]=zones[block.id];
+ return saving+(4*(-block.longitude-meridian)-equation)/60;
+};
 for(let h=12;h<18;h+=.5)hour.add(new Option(bell(h),h));
-hour.value=query.get('hour')||'14';
-if(!hour.value)hour.value='14';
+hour.value=query.get('hour')||'14.5';
+if(!hour.value)hour.value='14.5';
 const rows=await (await fetch('audit.json')).json();
 const site=document.querySelector('#site'), bars=document.querySelector('#bars');
 rows.forEach((r,i)=>site.add(new Option(['Tucson, Stone Avenue','Austin, Congress Avenue','Los Angeles, Spring Street','Phoenix, Adams Street','Tucson, W16 blocked'][i],i)));
@@ -147,7 +153,7 @@ async function draw(){
    if(version!==ticket)return;
    const pits=sampleBlock(block).candidates;
    const settings={trees:6,crown:oak.crown,treeHeight:oak.treeHeight,spacing:spacingFor(oak),blocked:r.blocked.map(label=>pits.find(p=>p.label===label).id)};
-   current={block,r,settings,day:buildBlock(block,settings)};
+   current={block:{...block,id:r.id},r,settings,day:buildBlock(block,settings)};
    const prior=side.value||query.get('side');
    side.replaceChildren(...streetFrame(block).sides.map((name,i)=>new Option(name+' sidewalk, '+block.street,i)));
    side.value=prior==='1'?'1':'0';side.disabled=false;
@@ -160,8 +166,9 @@ $('field').onsubmit=e=>e.preventDefault();
 $('print').onclick=()=>{if($('field').reportValidity())window.print()};
 function route(){
  if(!current)return;
- const {block,r,settings,day}=current, from=Number(hour.value);
- const model=buildBlock(block,{...settings,from,to:from+.5,footA:1-Number(side.value)});
+ const {block,r,settings,day}=current, from=Number(hour.value), shift=clockShift(block);
+ const windowModel=(at,duration=.5)=>buildBlock(block,{...settings,day:SCHOOL_DAY,from:at-shift,to:at-shift+duration,footA:1-Number(side.value)});
+ const model=windowModel(from);
  const base=model.candidates.filter(p=>r.witness.includes(p.label));
  const score=value(model,base);
  const found=comparePlans(model);
@@ -170,9 +177,8 @@ function route(){
  const length=model.lengths[Number(side.value)], metres=x=>(x*length).toFixed(1)+' m';
  const cost=Math.max(0,r.best-value(day,day.candidates.filter(p=>chosen.some(c=>c.id===p.id))));
  $('decision').textContent=useNew?'New shade rises from '+metres(score)+' to '+metres(found.best)+' on a '+metres(1)+' walk.':score<1e-10?'No six-tree plan found adds shade on this walk at this hour. Try another time or sidewalk.':'Keep the all-day layout. It adds '+metres(score)+' of shade on a '+metres(1)+' walk. The route search found no gain.';
- $('trade').textContent=useNew?'Move '+base.filter(p=>!chosen.includes(p)).map(p=>p.label).join(', ')+' to '+chosen.filter(p=>!base.includes(p)).map(p=>p.label).join(', ')+'. Across both sidewalks from 09:00 to 18:00, that gives up '+(100*cost).toFixed(2)+' percentage points of shade.':'Pits: '+r.witness.join(', ')+'.';
+ $('trade').textContent=useNew?'Move '+base.filter(p=>!chosen.includes(p)).map(p=>p.label).join(', ')+' to '+chosen.filter(p=>!base.includes(p)).map(p=>p.label).join(', ')+'. Across both sidewalks over a whole July day, that gives up '+(100*cost).toFixed(2)+' percentage points of shade.':'Pits: '+r.witness.join(', ')+'.';
  const times=[from-.5,from,from+.5];
- const windowModel=(at,duration=.5)=>buildBlock(block,{...settings,from:at,to:at+duration,footA:1-Number(side.value)});
  const bins=[windowModel(times[0]),model,windowModel(times[2])];
  const layouts=[base.map(p=>p.id),chosen.map(p=>p.id),
    ...[bins[0],bins[2],windowModel(times[0],1.5)].map(m=>comparePlans(m).chosen)];
@@ -182,14 +188,18 @@ function route(){
    return {ids,shade:bins.map(rate),day:rate(day)};
  });
  const targets=times.map((_,i)=>Math.max(...plans.map(p=>p.shade[i])));
- for(const p of plans)p.loss=Math.max(...targets.map((goal,i)=>goal-p.shade[i]));
+ for(const p of plans){
+   const gaps=targets.map((goal,i)=>goal-p.shade[i]);
+   p.loss=Math.max(...gaps);p.worst=gaps.findIndex(g=>g>p.loss-1e-10);
+ }
  const best=plans.reduce((a,b)=>Math.abs(a.loss-b.loss)<1e-10?(a.day>=b.day?a:b):a.loss<b.loss?a:b);
  $('times').innerHTML=times.map((t,i)=>'<tr><th scope="row">'+bell(t)+'</th>'+
    [plans[0],plans[1],best].map(p=>'<td>'+metres(p.shade[i])+'</td>').join('')+'</tr>').join('');
  const labels=model.candidates.filter(p=>best.ids.includes(p.id)).map(p=>p.label);
  $('choice').textContent=(Math.max(...targets)<1e-10?'No plan on the shortlist adds shade at these times. Keep the all-day pits: ':'Pits for all three bells: ')+labels.join(', ')+
-   '. Worst shortfall: '+metres(best.loss)+' versus '+metres(plans[0].loss)+' for the all-day plan and '+metres(plans[1].loss)+' for one bell. All-day cost: '+(100*Math.max(0,r.best-best.day)).toFixed(2)+' percentage points of shade.';
- const short=p=>p.loss<.05/length?'Matches the best plan at every bell':'Up to '+metres(p.loss)+' short of the best plan';
+   '. Worst shortfall: '+metres(best.loss)+' versus '+metres(plans[0].loss)+' for the all-day plan and '+metres(plans[1].loss)+' for one bell.';
+ $('cost').textContent='Over a whole July day on both sidewalks, the three-bell plan gives up '+(100*Math.max(0,r.best-best.day)).toFixed(2)+' percentage points of shade against the all-day best.';
+ const short=p=>Math.max(...targets)<1e-10?'No new shade at these times':p.loss<.05/length?'Best we found at every bell':'Worst bell, '+bell(times[p.worst])+': '+metres(p.shade[p.worst]).replace(' m','')+' of '+metres(targets[p.worst])+' on the best plan tested';
  $('place').textContent=block.street+', '+site.selectedOptions[0].text.split(',')[0]+(r.blocked.length?' (W16 blocked)':'');
  $('bellName').textContent='Only the '+bell(from)+' bell';
  $('bellLoss').textContent=short(plans[1]);$('dayLoss').textContent=short(plans[0]);$('flexLoss').textContent=short(best);
@@ -208,26 +218,30 @@ function paint(){
  const trees=bins[0].candidates.filter(p=>plan.ids.includes(p.id));
  let map='<svg id="map" role="img" aria-label="Street map with trees at '+trees.map(p=>p.label).join(', ')+'" viewBox="0 -5 '+wide+' '+(far+10)+'"><rect y="0" width="'+wide+'" height="'+far+'" fill="#55527e"/><path d="M0 '+far/2+'H'+wide+'" stroke="#e9e2f5" stroke-width=".3" stroke-dasharray="3 3"/>';
  for(const b of block.buildings)map+='<polygon points="'+poly(b.outline.map(p=>uv(...p)))+'" fill="'+(b.roof?'#b5b1d0':'#d9956a')+'" stroke="#1d1b42" stroke-width=".15"/>';
- ends.forEach((line,i)=>{map+='<polyline points="'+poly(line)+'" fill="none" stroke="'+(i===walk?'#fff3cf':'#cdbfae')+'" stroke-width="4.4"/>'+
+ let labels='';
+ ends.forEach((line,i)=>{map+='<polyline points="'+poly(line)+'" fill="none" stroke="'+(i===walk?'#fff3cf':'#cdbfae')+'" stroke-width="4.4"/>'; labels+=
    '<text class="name" x="1.5" y="'+(far/2+(i?2.9:-1))+'">'+(i===walk?'Walk home, ':'')+f.sides[i]+' side '+(i?'↓':'↑')+'</text>'});
  for(const p of bins[0].candidates){const [u,v]=uv(p.x,p.y);if(!trees.includes(p))map+='<rect class="pit" x="'+(u-.7)+'" y="'+(v-.7)+'" width="1.4" height="1.4"/>'}
  for(const p of trees){const [u,v]=uv(p.x,p.y);map+='<circle class="crown" cx="'+u+'" cy="'+v+'" r="'+oak.crown/2*.62+'"/><text class="tag" x="'+u+'" y="'+(v+.8)+'">'+p.label+'</text>'}
- $('street').innerHTML=map+'</svg>'+bins.map((m,i)=>{
+ $('street').innerHTML=map+labels+'</svg>'+bins.map((m,i)=>{
    const after=exposure(m,m.candidates.filter(p=>plan.ids.includes(p.id)));
    let cells='';
    m.cells.forEach((c,k)=>{if(c.side!==walk)return;const u=uv(c.x,c.y)[0]-c.width/2;
      cells+='<rect x="'+u+'" width="'+(c.width+.08)+'" height="1" fill="'+(!m.minutes[k]?'#8b88b6':after[k]?'#f0a14f':'#266d3e')+'"/>'});
    return '<time style="--row:'+(i+2)+'">'+bell(times[i])+'</time><output style="--row:'+(i+2)+'">'+metres(plan.shade[i])+'</output><svg class="strip" style="--row:'+(i+2)+'" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 '+wide+' 1">'+cells+'</svg>';
  }).join('');
- const worst=targets.map((goal,i)=>goal-plan.shade[i]).reduce((w,x,i,all)=>x>all[w]+1e-10?i:w,0);
- $('story').textContent=Math.max(...targets)<1e-10?'No plan we tried adds shade to this walk at these times. Try the other sidewalk or another bell.':
+ const worst=plan.worst, noGain=Math.max(...targets)<1e-10;
+ const alreadyShaded=bins.every(m=>m.cells.every((cell,i)=>cell.side!==walk||m.minutes[i]===0));
+ $('switchWalk').hidden=!noGain;
+ $('story').textContent=noGain?(alreadyShaded?'Existing shade already covers this sidewalk at all three bells in the model.':'None of the plans we tried adds shade to this sidewalk at these bells.')+' Try the other sidewalk or change the usual bell.':
    plan.loss*shown.length<.05?'At all three bells, this plan matches the best one we found.':
    'If school lets out at '+bell(times[worst])+', this walk gets '+metres(plan.shade[worst])+' of new shade. The best plan we found for that bell gives '+metres(targets[worst])+'.';
  const three=new URL(r.url);three.searchParams.set('plant',plan.ids.join(','));$('walk').href=three;
  const url=new URL(location.href);url.hash='';url.search=new URLSearchParams({block:key(r),side:side.value,hour:hour.value,plan:picked()});
- $('paper').textContent='Shadewalk · Six mature willow oaks at '+trees.map(p=>p.label).join(', ')+' · '+site.selectedOptions[0].text+' · '+side.selectedOptions[0].text+' · '+clock(from)+' solar time · '+url.href;
+ $('paper').textContent='Shadewalk · Six mature willow oaks at '+trees.map(p=>p.label).join(', ')+' · '+site.selectedOptions[0].text+' · '+side.selectedOptions[0].text+' · '+bell(from)+' local time, early September · '+url.href;
  history.replaceState(null,'',url.search+location.hash);$('share').href=url;
 }
+$('switchWalk').onclick=()=>{side.value=side.value==='0'?'1':'0';route();side.focus({preventScroll:true})};
 document.querySelectorAll('[name=plan]').forEach(x=>x.onchange=paint);
 site.onchange=draw; side.onchange=hour.onchange=route;draw();
 
