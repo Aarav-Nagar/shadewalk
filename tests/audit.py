@@ -103,6 +103,26 @@ try:
         expect(page.locator('#side')).to_have_value('1' if old_side == '0' else '0')
         expect(page.locator('#flex')).to_be_visible()
 
+        # Exact solver, tree canopy sensitivity, clickable utility blocks, and CSV export.
+        page.goto('http://127.0.0.1:4214/audit.html')
+        page.select_option('#hour', '15')
+        expect(page.locator('#solverNote')).to_contain_text('51.0 m vs 47.0 m')
+        page.check('#exactMode')
+        expect(page.locator('#solverNote')).to_contain_text('Exact branch-and-bound proved every 6-pit layout')
+        page.select_option('#age', '0.45')
+        expect(page.locator('#paper')).to_contain_text('45% canopy')
+        first_pit = page.locator('#map .pit-hit[aria-pressed="false"]').first
+        blocked_label = first_pit.get_attribute('aria-label').split()[-1]
+        first_pit.click()
+        expect(page.locator('#blockedStatus')).to_contain_text(blocked_label)
+        expect(page.locator('#clearBlocked')).to_be_visible()
+        with page.expect_download() as dl:
+            page.click('#exportCsv')
+        csv_text = Path(dl.value.path()).read_text(encoding='utf-8')
+        assert blocked_label in csv_text and 'exact-branch-and-bound' in csv_text and '45%' in csv_text
+        page.click('#clearBlocked')
+        expect(page.locator('#clearBlocked')).to_be_hidden()
+
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors, errors
         browser.close()

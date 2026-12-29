@@ -53,7 +53,7 @@ test('bad tree sizes are refused', () => assert.throws(() => build({ crown: 12, 
 import { readFileSync } from 'node:fs';
 import * as Three from '../docs/vendor/three.module.min.js';
 import { buildingGeometry, crownMesh, treeGroup, frame, viewOf } from '../docs/scene.js';
-import { buildBlock, comparePlans, biggestAddition, compassName, exposure, sampleBlock, spacingFor, streetFrame } from '../docs/block-model.js';
+import { buildBlock, comparePlans, exactMinimax, exactSingle, biggestAddition, compassName, exposure, sampleBlock, spacingFor, streetFrame } from '../docs/block-model.js';
 import { polygonShade, fits, insideOutline } from '../docs/engine.js';
 import { species } from '../docs/species.js';
 
@@ -218,4 +218,22 @@ test('the results table in the README matches the evaluation file', () => {
     const row = `| ${b.city.split(',')[0]}, ${b.street} | ${percent(b.before)} | ${percent(b.search)} | ${percent(b.one)} | ${percent(b.both)} | ${b.substituted ? 'simple rule' : b.ties.length ? 'tie' : 'search'} |`;
     assert.ok(readme.includes(row), row);
   }
+});
+
+test('exactSingle and exactMinimax agree with exhaustive enumeration and support scaled canopies', () => {
+  const tucson = JSON.parse(readFileSync(new URL('../docs/blocks/tucson-stone.json', import.meta.url)));
+  const m = buildBlock(tucson, { trees: 6, crown: oak.crown, treeHeight: oak.treeHeight, spacing: spacingFor(oak), day: 253, from: 15.0, to: 15.5, footA: 1 });
+  const ex = exactSingle(m);
+  assert.equal(ex.complete, true);
+  near(ex.best, value(m, exact(m)), 1e-12);
+  const young = buildBlock(tucson, { trees: 6, crown: oak.crown * 0.45, treeHeight: oak.treeHeight * 0.45, spacing: spacingFor(oak), day: 253, from: 15.0, to: 15.5, footA: 1 });
+  assert.ok(exactSingle(young).best < ex.best);
+  const bins = [14.0, 14.5, 15.0].map(h => buildBlock(tucson, { trees: 6, crown: oak.crown, treeHeight: oak.treeHeight, spacing: spacingFor(oak), day: 253, from: h, to: h + 0.5, footA: 1 }));
+  const targets = bins.map(b => exactSingle(b).best);
+  const seedIds = comparePlans(bins[1]).chosen;
+  const seedShade = bins.map(b => value(b, seedIds.map(id => b.candidates.find(c => c.id === id))));
+  const seedLoss = Math.max(...targets.map((g, i) => g - seedShade[i]));
+  const mm = exactMinimax(bins, buildBlock(tucson, { trees: 6, crown: oak.crown, treeHeight: oak.treeHeight, spacing: spacingFor(oak) }), targets, { ids: seedIds, shade: seedShade, loss: seedLoss, worst: 0, day: 0 });
+  assert.equal(mm.complete, true);
+  assert.ok(mm.best.loss <= seedLoss + 1e-12);
 });

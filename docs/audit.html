@@ -31,8 +31,16 @@ fieldset{border:0;margin:0 0 16px;padding:0;min-width:0}legend{font-weight:850;f
 .street svg{display:block;width:100%}.street #map{grid-column:2;grid-row:1;height:auto;border-radius:3px;background:#efb78a}
 .street time{grid-column:1;font-weight:850;font-size:19px}.street output{grid-column:3;font-weight:850;font-size:19px;text-align:right;font-variant-numeric:tabular-nums}
 .street>*{grid-row:var(--row)}.street .strip{grid-column:2;height:32px;border:1px solid var(--ink);border-radius:2px}
-.pit{fill:#fff3cf;stroke:var(--ink);stroke-width:.2}.crown{fill:var(--tree);fill-opacity:.86;stroke:#143f25;stroke-width:.3}
-.tag{font-size:1.9px;font-weight:850;fill:#fff;text-anchor:middle}.name{font-size:1.7px;font-weight:700;fill:#fff}
+.pit{fill:#fff3cf;stroke:var(--ink);stroke-width:.2}.pit.blocked{fill:#9e2a2b;stroke:#1d1b42;stroke-width:.28}
+.pit-hit{cursor:pointer}.pit-hit:focus-visible{outline:2px solid var(--violet)}.pit-x{font-size:1.5px;font-weight:850;fill:#fff;text-anchor:middle;pointer-events:none}
+.crown{fill:var(--tree);fill-opacity:.86;stroke:#143f25;stroke-width:.3}
+.tag{font-size:1.9px;font-weight:850;fill:#fff;text-anchor:middle;pointer-events:none}.name{font-size:1.45px;font-weight:700;fill:#fff;paint-order:stroke;stroke:#55527e;stroke-width:.65px;stroke-linejoin:round;pointer-events:none}
+.opts{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:10px;font-size:15px}
+.chk{display:inline-flex;gap:7px;align-items:center;font-weight:700;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--violet)}
+.mini{min-height:34px;padding:4px 10px;background:var(--white);border:1px solid var(--ink);border-radius:3px;font-size:14px;font-weight:700}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.actions #print{margin-top:0}
+.secondary{min-height:46px;padding:8px 14px;background:var(--white);color:var(--ink);border:2px solid var(--ink);border-radius:3px;font-weight:800}
 .key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0 98px;font-size:15px;color:var(--soft)}
 .key i{display:inline-block;width:14px;height:14px;border:1px solid var(--ink);margin-right:6px;vertical-align:-2px}
 #story{font-size:21px;line-height:1.3;font-weight:700;margin:14px 0 6px;max-width:58ch}
@@ -52,11 +60,11 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 @media(max-width:720px){
  .two,.plans{grid-template-columns:minmax(0,1fr)}.plans{gap:8px}.panel{padding:13px}
  .street{grid-template-columns:1fr auto;gap:4px 10px}.street>*,.street #map{grid-row:auto}.street #map,.street .strip{grid-column:1/-1}.street output{grid-column:2}.street .strip{margin-bottom:6px}
- .key{margin-left:0}.tag{font-size:3px}.name{font-size:2.9px}.crown{stroke-width:.5}
+ .key{margin-left:0}.tag{font-size:2.9px}.name{font-size:2.1px}.crown{stroke-width:.5}
  .bar{grid-template-columns:minmax(0,1fr) auto}.bar i{grid-column:1/-1;grid-row:2}
 }
 @media print{
- body{background:#fff;font-size:11pt}.wrap{padding:0}header,h1,.lead,.where,fieldset,.audit,#walk,.links,details,#privacy,#print,footer{display:none}
+ body{background:#fff;font-size:11pt}.wrap{padding:0}header,h1,.lead,.where,.opts,fieldset,.audit,#walk,.links,details,#privacy,.actions,#print,#exportCsv,footer{display:none}
  .panel{border:0;box-shadow:none;padding:0}.two{display:block}.street svg,.key i{print-color-adjust:exact;-webkit-print-color-adjust:exact}
  #paper{display:block;overflow-wrap:anywhere}.field input{border:0;border-bottom:1px solid}
 }
@@ -80,13 +88,15 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <button type="button" id="switchWalk" hidden>Try the other sidewalk</button>
 <p class="links"><a id="walk" href="./">Walk these six trees in 3D</a> (mid-July sun) &nbsp; <a id="share">Link to this plan</a></p>
 </div>
-<div class="where"><label>Block<select id="site"></select></label><label>Walk home on the<select id="side"></select></label><label>Usual bell (local time)<select id="hour"></select></label></div>
+<div class="where"><label>Block<select id="site"></select></label><label>Walk home on the<select id="side"></select></label><label>Usual bell (local time)<select id="hour"></select></label><label>Tree canopy<select id="age"><option value="1">Mature (100% canopy)</option><option value="0.7">15-year (70% canopy)</option><option value="0.45">5-year young (45% canopy)</option></select></label></div>
+<div class="opts"><label class="chk"><input type="checkbox" id="exactMode"> Exact branch-and-bound solver</label><span id="blockedStatus" class="small">Click any pit on the map to mark utility or driveway conflicts.</span><button type="button" id="clearBlocked" class="mini" hidden>Reset blocked pits</button></div>
 </section>
 <div class="two" id="more" hidden>
 <section class="panel"><h2>Every bell, every plan</h2>
 <p class="small">Metres of new shade along the walk.</p>
 <table><thead><tr><th>Bell</th><th>All day</th><th>One bell</th><th>All three</th></tr></thead><tbody id="times"></tbody></table>
 <p id="choice"></p>
+<p id="solverNote" class="small"></p>
 <details><summary>If the bell never moves</summary><p id="decision"></p><p id="trade"></p></details>
 <details><summary>How the plan is chosen</summary><p>We shortlist the all-day winner and the plans found for each bell and for all three together. At each bell we measure how far each plan falls behind the best on that list, then keep the plan whose largest shortfall is smallest. Ties go to more all-day shade. The search can miss better plans.</p><p id="cost"></p></details>
 </section>
@@ -101,7 +111,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <label>Metres of existing shade you observe<input id="observedShade" name="shade" type="number" min="0" step="any" inputmode="decimal" aria-describedby="baseline"></label>
 <p id="shadeCheck" role="status"></p>
 <label>Pits with access or utility problems<input name="access" maxlength="48"></label>
-<button type="button" id="print">Print this plan and field sheet</button>
+<div class="actions"><button type="button" id="print">Print this plan and field sheet</button><button type="button" id="exportCsv" class="secondary">Download plan CSV</button></div>
 </form></section></div>
 <section class="panel audit" id="audit"><h2>Did Shadewalk's own plan miss anything?</h2>
 <p>We scored every six-pit layout the spacing rule allows, not just the ones its search found. Pick a block.</p>
@@ -114,11 +124,11 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <footer><p class="small" style="margin-top:20px">Bell times are local clock time on September 10. The all-day plan and the check above use one mid-July day in solar time. Mature trees, modeled scores rather than temperature readings. New shade excludes shade from buildings and is sampled about every 2 m at the middle of each half hour. Building outlines © OpenStreetMap contributors. Built with AI assistance.</p></footer></div>
 <script type="module">
 
-import {buildBlock,comparePlans,exposure,sampleBlock,spacingFor,streetFrame} from './block-model.js';
+import {buildBlock,comparePlans,exactMinimax,exactSingle,exposure,sampleBlock,spacingFor,streetFrame} from './block-model.js';
 import {value} from './engine.js';
 import {species} from './species.js';
 const $=id=>document.getElementById(id), oak=species.find(s=>s.id==='willow-oak');
-const side=$('side'), hour=$('hour'), query=new URLSearchParams(location.search);
+const side=$('side'), hour=$('hour'), age=$('age'), exactMode=$('exactMode'), query=new URLSearchParams(location.search);
 const bell=h=>(Math.floor(h-1)%12+1)+':'+String((h%1)*60).padStart(2,'0')+(h<12?' am':' pm');
 // The engine runs on solar time. Zone meridian (degrees west) and daylight saving give the wall clock.
 const zones={'tucson-stone':[105,0],'phoenix-adams':[105,0],'austin-congress':[90,1],'la-spring':[120,1]}, SCHOOL_DAY=253;
@@ -129,6 +139,8 @@ const clockShift=block=>{
 for(let h=12;h<18;h+=.5)hour.add(new Option(bell(h),h));
 hour.value=query.get('hour')||'14.5';
 if(!hour.value)hour.value='14.5';
+if(['1','0.7','0.45'].includes(query.get('age')))age.value=query.get('age');
+if(query.get('exact')==='1')exactMode.checked=true;
 const rows=await (await fetch('audit.json')).json();
 const site=document.querySelector('#site'), bars=document.querySelector('#bars');
 rows.forEach((r,i)=>site.add(new Option(['Tucson, Stone Avenue','Austin, Congress Avenue','Los Angeles, Spring Street','Phoenix, Adams Street','Tucson, W16 blocked'][i],i)));
@@ -137,7 +149,22 @@ site.selectedIndex=Math.max(0,rows.findIndex(r=>key(r)===query.get('block')));
 rows.forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.textContent=site.options[i].text;b.onclick=()=>{site.value=i;draw()};$('blocks').append(b)});
 const picked=()=>document.querySelector('[name=plan]:checked').value;
 const wanted=document.querySelector('[name=plan][value="'+(['day','flex'].includes(query.get('plan'))?query.get('plan'):'bell')+'"]');wanted.checked=true;
-let current, shown, ticket=0;
+let current, shown, ticket=0, initialLoad=true;
+function presetBlockedIds(r, pits){
+ return r.blocked.map(label=>pits.find(p=>p.label===label).id);
+}
+function rebuildDayModel(){
+ if(!current)return;
+ const {block,r,pits}=current, scale=Number(age.value)||1;
+ const settings={trees:6,crown:oak.crown*scale,treeHeight:oak.treeHeight*scale,spacing:spacingFor(oak),blocked:current.customBlocked};
+ current.settings=settings;
+ current.day=buildBlock(block,settings);
+ const preset=presetBlockedIds(r,pits);
+ const customChanged=current.customBlocked.length!==preset.length||current.customBlocked.some((id,i)=>id!==preset[i]);
+ const labels=current.customBlocked.map(id=>pits.find(p=>p.id===id)?.label).filter(Boolean);
+ $('blockedStatus').textContent=labels.length?'Blocked pits: '+labels.join(', ')+' — click any pit on the map to toggle.':'Click any pit on the map to mark utility or driveway conflicts.';
+ $('clearBlocked').hidden=!customChanged;
+}
 async function draw(){
  const version=++ticket;
  current=null; $('flex').hidden=$('more').hidden=true;$('wait').hidden=false;$('wait').textContent='Working out the shade…';side.disabled=true;
@@ -155,8 +182,15 @@ async function draw(){
    const block=await (await fetch('blocks/'+r.id+'.json')).json();
    if(version!==ticket)return;
    const pits=sampleBlock(block).candidates;
-   const settings={trees:6,crown:oak.crown,treeHeight:oak.treeHeight,spacing:spacingFor(oak),blocked:r.blocked.map(label=>pits.find(p=>p.label===label).id)};
-   current={block:{...block,id:r.id},r,settings,day:buildBlock(block,settings)};
+   const preset=presetBlockedIds(r,pits);
+   let customBlocked=[...preset];
+   if(initialLoad&&query.has('blocked')){
+     const valid=new Set(pits.map(p=>p.id));
+     customBlocked=[...new Set(query.get('blocked').split(',').filter(Boolean).map(Number))].filter(id=>valid.has(id));
+   }
+   initialLoad=false;
+   current={block:{...block,id:r.id},r,pits,customBlocked,preset};
+   rebuildDayModel();
    const prior=side.value||query.get('side');
    side.replaceChildren(...streetFrame(block).sides.map((name,i)=>new Option(name+' sidewalk, '+block.street,i)));
    side.value=prior==='1'?'1':'0';side.disabled=false;
@@ -177,24 +211,34 @@ observedShade.oninput=()=>{
 };
 function route(){
  if(!current)return;
- const {block,r,settings,day}=current, from=Number(hour.value), shift=clockShift(block);
+ const {block,r,pits,customBlocked,preset,settings,day}=current, from=Number(hour.value), shift=clockShift(block), scale=Number(age.value)||1;
+ const useExact=exactMode.checked, solve=m=>useExact?exactSingle(m):comparePlans(m);
  const windowModel=(at,duration=.5)=>buildBlock(block,{...settings,day:SCHOOL_DAY,from:at-shift,to:at-shift+duration,footA:1-Number(side.value)});
  const model=windowModel(from);
- const base=model.candidates.filter(p=>r.witness.includes(p.label));
+ const samePreset=customBlocked.length===preset.length&&customBlocked.every((id,i)=>id===preset[i])&&scale===1;
+ const dayRef=samePreset?model.candidates.filter(p=>r.witness.includes(p.label)):solve(day).chosen.map(id=>model.candidates.find(p=>p.id===id)).filter(Boolean);
+ const base=dayRef;
  const score=value(model,base);
- const found=comparePlans(model);
- const useNew=found.best>score+1e-10 && found.chosen.length===6;
+ const found=solve(model);
+ const nTrees=model.options.trees;
+ if(found.chosen.length<nTrees||base.length<nTrees){
+   $('story').textContent='Too many pits are blocked here to fit '+nTrees+' willow oaks under spacing rules. Clear a blocked pit to recalculate.';
+   $('wait').hidden=true;$('flex').hidden=false;$('more').hidden=true;
+   paintEmpty(block,pits,customBlocked,scale);return;
+ }
+ const useNew=found.best>score+1e-10&&found.chosen.length===nTrees;
  const chosen=useNew?model.candidates.filter(p=>found.chosen.includes(p.id)):base;
  const length=model.lengths[Number(side.value)], metres=x=>(x*length).toFixed(1)+' m';
- const cost=Math.max(0,r.best-value(day,day.candidates.filter(p=>chosen.some(c=>c.id===p.id))));
+ const dayBestScore=samePreset?r.best:value(day,base);
+ const cost=Math.max(0,dayBestScore-value(day,day.candidates.filter(p=>chosen.some(c=>c.id===p.id))));
  $('decision').textContent=useNew?'New shade rises from '+metres(score)+' to '+metres(found.best)+' on a '+metres(1)+' walk.':score<1e-10?'No six-tree plan found adds shade on this walk at this hour. Try another time or sidewalk.':'Keep the all-day layout. It adds '+metres(score)+' of shade on a '+metres(1)+' walk. The route search found no gain.';
- $('trade').textContent=useNew?'Move '+base.filter(p=>!chosen.includes(p)).map(p=>p.label).join(', ')+' to '+chosen.filter(p=>!base.includes(p)).map(p=>p.label).join(', ')+'. Across both sidewalks over a whole July day, that gives up '+(100*cost).toFixed(2)+' percentage points of shade.':'Pits: '+r.witness.join(', ')+'.';
+ $('trade').textContent=useNew?'Move '+base.filter(p=>!chosen.includes(p)).map(p=>p.label).join(', ')+' to '+chosen.filter(p=>!base.includes(p)).map(p=>p.label).join(', ')+'. Across both sidewalks over a whole July day, that gives up '+(100*cost).toFixed(2)+' percentage points of shade.':'Pits: '+base.map(p=>p.label).join(', ')+'.';
  const times=[from-.5,from,from+.5];
  const bins=[windowModel(times[0]),model,windowModel(times[2])];
  const layouts=[base.map(p=>p.id),chosen.map(p=>p.id),
-   ...[bins[0],bins[2],windowModel(times[0],1.5)].map(m=>comparePlans(m).chosen)];
+   ...[bins[0],bins[2],windowModel(times[0],1.5)].map(m=>solve(m).chosen)];
  // Cover indices are local to a model. Only pit IDs carry over between times.
- const plans=layouts.filter(ids=>ids.length===6).map(ids=>{
+ const plans=layouts.filter(ids=>ids.length===nTrees).map(ids=>{
    const rate=m=>value(m,m.candidates.filter(p=>ids.includes(p.id)));
    return {ids,shade:bins.map(rate),day:rate(day)};
  });
@@ -203,18 +247,29 @@ function route(){
    const gaps=targets.map((goal,i)=>goal-p.shade[i]);
    p.loss=Math.max(...gaps);p.worst=gaps.findIndex(g=>g>p.loss-1e-10);
  }
- const best=plans.reduce((a,b)=>Math.abs(a.loss-b.loss)<1e-10?(a.day>=b.day?a:b):a.loss<b.loss?a:b);
+ let best=plans.reduce((a,b)=>Math.abs(a.loss-b.loss)<1e-10?(a.day>=b.day?a:b):a.loss<b.loss?a:b);
+ let exactStatus='';
+ if(useExact){
+   const res=exactMinimax(bins,day,targets,best);
+   best=res.best;
+   exactStatus=res.complete?'Exact branch-and-bound proved every 6-pit layout (1 bell + 3-bell minimax).':'Exact branch-and-bound hit its node cap on this street; showing best found so far.';
+ }else{
+   const exOne=exactSingle(model);
+   exactStatus=exOne.best>found.best+1e-6?'Note: exact solver finds a higher single-bell layout ('+metres(exOne.best)+' vs '+metres(found.best)+'); toggle Exact solver above to apply it.':'Using fast 3-step shortlist solver; toggle Exact solver above to verify all combinations.';
+ }
  $('times').innerHTML=times.map((t,i)=>'<tr><th scope="row">'+bell(t)+'</th>'+
    [plans[0],plans[1],best].map(p=>'<td>'+metres(p.shade[i])+'</td>').join('')+'</tr>').join('');
  const labels=model.candidates.filter(p=>best.ids.includes(p.id)).map(p=>p.label);
  $('choice').textContent=(Math.max(...targets)<1e-10?'No plan on the shortlist adds shade at these times. Keep the all-day pits: ':'Pits for all three bells: ')+labels.join(', ')+
    '. Worst shortfall: '+metres(best.loss)+' versus '+metres(plans[0].loss)+' for the all-day plan and '+metres(plans[1].loss)+' for one bell.';
- $('cost').textContent='Over a whole July day on both sidewalks, the three-bell plan gives up '+(100*Math.max(0,r.best-best.day)).toFixed(2)+' percentage points of shade against the all-day best.';
+ $('solverNote').textContent=exactStatus;
+ $('cost').textContent='Over a whole July day on both sidewalks, the three-bell plan gives up '+(100*Math.max(0,dayBestScore-best.day)).toFixed(2)+' percentage points of shade against the all-day best.';
  const short=p=>Math.max(...targets)<1e-10?'No new shade at these times':p.loss<.05/length?'Best we found at every bell':'Worst bell, '+bell(times[p.worst])+': '+metres(p.shade[p.worst]).replace(' m','')+' of '+metres(targets[p.worst])+' on the best plan tested';
- $('place').textContent=block.street+', '+site.selectedOptions[0].text.split(',')[0]+(r.blocked.length?' (W16 blocked)':'');
+ const blockedLabels=customBlocked.map(id=>pits.find(p=>p.id===id)?.label).filter(Boolean);
+ $('place').textContent=block.street+', '+site.selectedOptions[0].text.split(',')[0]+(blockedLabels.length?' ('+blockedLabels.join(', ')+' blocked)':'');
  $('bellName').textContent='Only the '+bell(from)+' bell';
  $('bellLoss').textContent=short(plans[1]);$('dayLoss').textContent=short(plans[0]);$('flexLoss').textContent=short(best);
- shown={block,r,bins,times,targets,metres,length,from,plans:{day:plans[0],bell:plans[1],flex:best}};
+ shown={block,r,pits,customBlocked,preset,scale,useExact,bins,times,targets,metres,length,from,plans:{day:plans[0],bell:plans[1],flex:best}};
  $('field').reset();
  baselineShade=Number((Math.max(0,1-model.before)*length).toFixed(1));
  observedShade.max=length.toFixed(1);
@@ -223,21 +278,55 @@ function route(){
  $('wait').hidden=true;$('flex').hidden=$('more').hidden=false;
  paint();
 }
+function paintEmpty(block,pits,blockedIds,scale){
+ const f=streetFrame(block), [ax,ay]=block.sidewalks[0].points[0], walk=Number(side.value);
+ const uv=(x,y)=>[(x-ax)*f.dx+(y-ay)*f.dy,(y-ay)*f.dx-(x-ax)*f.dy];
+ const ends=block.sidewalks.map(s=>s.points.map(p=>uv(...p))), wide=f.length, far=Math.max(...ends[1].map(p=>p[1]));
+ const poly=points=>points.map(p=>p.map(n=>n.toFixed(2)).join()).join(' ');
+ const blocked=new Set(blockedIds);
+ let map='<svg id="map" role="img" aria-label="Street map" viewBox="0 -5 '+wide+' '+(far+10)+'"><rect y="0" width="'+wide+'" height="'+far+'" fill="#55527e"/><path d="M0 '+far/2+'H'+wide+'" stroke="#e9e2f5" stroke-width=".3" stroke-dasharray="3 3"/>';
+ for(const b of block.buildings)map+='<polygon points="'+poly(b.outline.map(p=>uv(...p)))+'" fill="'+(b.roof?'#b5b1d0':'#d9956a')+'" stroke="#1d1b42" stroke-width=".15"/>';
+ let labels='';
+ ends.forEach((line,i)=>{map+='<polyline points="'+poly(line)+'" fill="none" stroke="'+(i===walk?'#fff3cf':'#cdbfae')+'" stroke-width="4.4"/>';
+   labels+='<text class="name" x="1.5" y="'+(far/2+(i?1.65:-.65))+'">'+(i===walk?'Walk home, ':'')+f.sides[i]+' side '+(i?'↓':'↑')+'</text>';});
+ for(const p of pits){const [u,v]=uv(p.x,p.y);const bl=blocked.has(p.id);
+   map+='<g class="pit-hit" data-pit="'+p.id+'" role="button" tabindex="0" aria-pressed="'+bl+'" aria-label="'+(bl?'Unblock':'Block')+' pit '+p.label+'"><rect class="pit'+(bl?' blocked':'')+'" x="'+(u-.7)+'" y="'+(v-.7)+'" width="1.4" height="1.4"/>'+(bl?'<text class="pit-x" x="'+u+'" y="'+(v+.55)+'">×</text>':'')+'</g>';}
+ $('street').innerHTML=map+labels+'</svg>';
+ bindPitClicks();
+}
+function bindPitClicks(){
+ const toggle=el=>{
+   const id=Number(el.dataset.pit);
+   const s=new Set(current.customBlocked);
+   if(s.has(id))s.delete(id);else s.add(id);
+   current.customBlocked=[...s];
+   rebuildDayModel();route();
+ };
+ $('street').querySelectorAll('.pit-hit').forEach(el=>{
+   el.onclick=()=>toggle(el);
+   el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(el)}};
+ });
+}
 // Street coordinates in metres: u runs along the block, v runs across it.
 function paint(){
- const {block,r,bins,times,targets,metres,from,plans}=shown, plan=plans[picked()], walk=Number(side.value);
+ const {block,r,pits,customBlocked,preset,scale,useExact,bins,times,targets,metres,from,plans}=shown, plan=plans[picked()], walk=Number(side.value);
  const f=streetFrame(block), [ax,ay]=block.sidewalks[0].points[0];
  const uv=(x,y)=>[(x-ax)*f.dx+(y-ay)*f.dy,(y-ay)*f.dx-(x-ax)*f.dy];
  const ends=block.sidewalks.map(s=>s.points.map(p=>uv(...p))), wide=f.length, far=Math.max(...ends[1].map(p=>p[1]));
  const poly=points=>points.map(p=>p.map(n=>n.toFixed(2)).join()).join(' ');
- const trees=bins[0].candidates.filter(p=>plan.ids.includes(p.id));
+ const blocked=new Set(customBlocked);
+ const planted=new Set(plan.ids);
+ const trees=pits.filter(p=>planted.has(p.id));
  let map='<svg id="map" role="img" aria-label="Street map with trees at '+trees.map(p=>p.label).join(', ')+'" viewBox="0 -5 '+wide+' '+(far+10)+'"><rect y="0" width="'+wide+'" height="'+far+'" fill="#55527e"/><path d="M0 '+far/2+'H'+wide+'" stroke="#e9e2f5" stroke-width=".3" stroke-dasharray="3 3"/>';
  for(const b of block.buildings)map+='<polygon points="'+poly(b.outline.map(p=>uv(...p)))+'" fill="'+(b.roof?'#b5b1d0':'#d9956a')+'" stroke="#1d1b42" stroke-width=".15"/>';
  let labels='';
  ends.forEach((line,i)=>{map+='<polyline points="'+poly(line)+'" fill="none" stroke="'+(i===walk?'#fff3cf':'#cdbfae')+'" stroke-width="4.4"/>'; labels+=
-   '<text class="name" x="1.5" y="'+(far/2+(i?2.9:-1))+'">'+(i===walk?'Walk home, ':'')+f.sides[i]+' side '+(i?'↓':'↑')+'</text>'});
- for(const p of bins[0].candidates){const [u,v]=uv(p.x,p.y);if(!trees.includes(p))map+='<rect class="pit" x="'+(u-.7)+'" y="'+(v-.7)+'" width="1.4" height="1.4"/>'}
- for(const p of trees){const [u,v]=uv(p.x,p.y);map+='<circle class="crown" cx="'+u+'" cy="'+v+'" r="'+oak.crown/2*.62+'"/><text class="tag" x="'+u+'" y="'+(v+.8)+'">'+p.label+'</text>'}
+   '<text class="name" x="1.5" y="'+(far/2+(i?1.65:-.65))+'">'+(i===walk?'Walk home, ':'')+f.sides[i]+' side '+(i?'↓':'↑')+'</text>'});
+ for(const p of pits){
+   const [u,v]=uv(p.x,p.y);const bl=blocked.has(p.id), isTree=planted.has(p.id);
+   if(!isTree)map+='<g class="pit-hit" data-pit="'+p.id+'" role="button" tabindex="0" aria-pressed="'+bl+'" aria-label="'+(bl?'Unblock':'Block')+' pit '+p.label+'"><rect class="pit'+(bl?' blocked':'')+'" x="'+(u-.7)+'" y="'+(v-.7)+'" width="1.4" height="1.4"/>'+(bl?'<text class="pit-x" x="'+u+'" y="'+(v+.55)+'">×</text>':'')+'</g>';
+   else map+='<g class="pit-hit" data-pit="'+p.id+'" role="button" tabindex="0" aria-pressed="false" aria-label="Block planted pit '+p.label+'"><circle class="crown" cx="'+u+'" cy="'+v+'" r="'+(oak.crown*scale/2*.62)+'"/><text class="tag" x="'+u+'" y="'+(v+.8)+'">'+p.label+'</text></g>';
+ }
  $('street').innerHTML=map+labels+'</svg>'+bins.map((m,i)=>{
    const after=exposure(m,m.candidates.filter(p=>plan.ids.includes(p.id)));
    let cells='';
@@ -245,19 +334,47 @@ function paint(){
      cells+='<rect x="'+u+'" width="'+(c.width+.08)+'" height="1" fill="'+(!m.minutes[k]?'#8b88b6':after[k]?'#f0a14f':'#266d3e')+'"/>'});
    return '<time style="--row:'+(i+2)+'">'+bell(times[i])+'</time><output style="--row:'+(i+2)+'">'+metres(plan.shade[i])+'</output><svg class="strip" style="--row:'+(i+2)+'" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 '+wide+' 1">'+cells+'</svg>';
  }).join('');
+ bindPitClicks();
  const worst=plan.worst, noGain=Math.max(...targets)<1e-10;
  const alreadyShaded=bins.every(m=>m.cells.every((cell,i)=>cell.side!==walk||m.minutes[i]===0));
  $('switchWalk').hidden=!noGain;
  $('story').textContent=noGain?(alreadyShaded?'Existing shade already covers this sidewalk at all three bells in the model.':'None of the plans we tried adds shade to this sidewalk at these bells.')+' Try the other sidewalk or change the usual bell.':
    plan.loss*shown.length<.05?'At all three bells, this plan matches the best one we found.':
    'If school lets out at '+bell(times[worst])+', this walk gets '+metres(plan.shade[worst])+' of new shade. The best plan we found for that bell gives '+metres(targets[worst])+'.';
- const three=new URL(r.url);three.searchParams.set('plant',plan.ids.join(','));$('walk').href=three;
- const url=new URL(location.href);url.hash='';url.search=new URLSearchParams({block:key(r),side:side.value,hour:hour.value,plan:picked()});
- $('paper').textContent='Shadewalk · Six mature willow oaks at '+trees.map(p=>p.label).join(', ')+' · '+site.selectedOptions[0].text+' · '+side.selectedOptions[0].text+' · '+bell(from)+' local time, early September · '+url.href;
+ const three=new URL(r.url);three.searchParams.set('plant',plan.ids.join(','));
+ if(customBlocked.length)three.searchParams.set('blocked',customBlocked.join(','));else three.searchParams.delete('blocked');
+ $('walk').href=three;
+ const qs=new URLSearchParams({block:key(r),side:side.value,hour:hour.value,plan:picked()});
+ if(scale!==1)qs.set('age',String(scale));
+ if(useExact)qs.set('exact','1');
+ const customChanged=customBlocked.length!==preset.length||customBlocked.some((id,i)=>id!==preset[i]);
+ if(customChanged)qs.set('blocked',customBlocked.join(','));
+ const url=new URL(location.href);url.hash='';url.search=qs;
+ $('paper').textContent='Shadewalk · Six '+(scale===1?'mature':Math.round(scale*100)+'% canopy')+' willow oaks at '+trees.map(p=>p.label).join(', ')+' · '+site.selectedOptions[0].text+' · '+side.selectedOptions[0].text+' · '+bell(from)+' local time, early September · '+url.href;
  history.replaceState(null,'',url.search+location.hash);$('share').href=url;
 }
+$('exportCsv').onclick=()=>{
+ if(!shown)return;
+ const {r,pits,customBlocked,scale,useExact,times,plans,metres}=shown, pName=picked(), p=plans[pName];
+ const plantedLabels=pits.filter(x=>p.ids.includes(x.id)).map(x=>x.label).join(' ');
+ const blockedLabels=customBlocked.map(id=>pits.find(x=>x.id===id)?.label).filter(Boolean).join(' ')||'none';
+ const esc=v=>'"'+String(v).replaceAll('"','""')+'"';
+ const csvRows=[
+   ['block','street','walk_side','usual_bell','plan_mode','solver','canopy_scale','blocked_pits','planted_pits','all_day_both_sides_pct','note'],
+   [r.id,shown.block.street,side.selectedOptions[0].text,bell(shown.from),pName,useExact?'exact-branch-and-bound':'fast-shortlist',Math.round(scale*100)+'%',blockedLabels,plantedLabels,(p.day*100).toFixed(2),'Modeled clear-sky shade only; verify utilities and field conditions before planting'],
+   [],
+   ['bell_time','selected_plan_m','all_day_plan_m','one_bell_plan_m','three_bell_minimax_m'],
+   ...times.map((t,i)=>[bell(t),metres(p.shade[i]),metres(plans.day.shade[i]),metres(plans.bell.shade[i]),metres(plans.flex.shade[i])])
+ ];
+ const blob=new Blob([csvRows.map(row=>row.map(esc).join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
+ const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(blob),download:`shadewalk-${r.id}-${pName}.csv`});
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('clearBlocked').onclick=()=>{if(!current)return;current.customBlocked=[...current.preset];rebuildDayModel();route()};
 $('switchWalk').onclick=()=>{side.value=side.value==='0'?'1':'0';route();side.focus({preventScroll:true})};
 document.querySelectorAll('[name=plan]').forEach(x=>x.onchange=paint);
+age.onchange=()=>{if(!current)return;rebuildDayModel();route()};
+exactMode.onchange=route;
 site.onchange=draw; side.onchange=hour.onchange=route;draw();
 
 </script></body></html>

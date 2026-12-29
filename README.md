@@ -1,6 +1,6 @@
 # Shadewalk
 
-**[Interactive test](https://aarav-nagar.github.io/shadewalk/audit.html)** · The school bell can move, the trees can't. Compare six trees planted for one bell, for the whole day, or for three possible bells, then print a field sheet. Added December 28 with OpenAI Codex.
+**[Interactive test](https://aarav-nagar.github.io/shadewalk/audit.html)** · The school bell can move, the trees can't. Compare six trees planted for one bell, for the whole day, or for three possible bells; toggle an exact branch-and-bound solver, click street pits on the map to block utilities/driveways, test 5-year vs. mature canopy sizes, and export or print a field sheet. Added December 28 with OpenAI Codex.
 
 **A town can afford six new street trees. Where should they go to give walkers the most shade?**
 

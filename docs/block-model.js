@@ -134,3 +134,102 @@ export function comparePlans(model) {
     substituted: winner === search ? null : winner === both ? 'even on both sides' : 'even on the better side', both: value(model, both), one: value(model, one),
     bothCount: both.length, oneCount: one.length };
 }
+
+/**
+ * Branch-and-bound single-window exact solver using submodular marginal upper bounds.
+ * Returns { chosen, best, complete } matching fill() when fewer than `trees` pits fit.
+ */
+export function exactSingle(model, maxNodes = 400000) {
+  const k = model.options.trees, sp = model.options.spacing;
+  const seed = comparePlans(model);
+  const seedSet = seed.chosen.map(id => model.candidates.find(c => c.id === id)).filter(Boolean);
+  if (seedSet.length < k) return { chosen: seed.chosen, best: seed.best, complete: true };
+  const list = model.candidates.map(c => ({ c, solo: value(model, [c]) })).sort((a, b) => b.solo - a.solo);
+  let best = seedSet, bestVal = value(model, best), nodes = 0, complete = true;
+  const pick = [], n = list.length;
+
+  function dfs(idx) {
+    if (++nodes > maxNodes) { complete = false; return; }
+    const need = k - pick.length;
+    if (!need) {
+      const v = value(model, pick);
+      if (v > bestVal + 1e-12) { bestVal = v; best = pick.slice(); }
+      return;
+    }
+    if (n - idx < need) return;
+    let ub = value(model, pick);
+    for (let i = idx; i < idx + need; i++) ub += list[i].solo;
+    if (ub <= bestVal + 1e-12) return;
+    for (let i = idx; i <= n - need; i++) {
+      let rem = value(model, pick);
+      for (let j = i; j < i + need; j++) rem += list[j].solo;
+      if (rem <= bestVal + 1e-12) break;
+      const cand = list[i].c;
+      if (!fits(cand, pick, sp)) continue;
+      pick.push(cand);
+      dfs(i + 1);
+      pick.pop();
+      if (!complete) return;
+    }
+  }
+  dfs(0);
+  return { chosen: best.map(p => p.id), best: bestVal, complete };
+}
+
+/**
+ * Branch-and-bound three-bell minimax solver against exact/shortlist targets.
+ * Minimizes worst shortfall across `bins`, breaking ties by all-day `day` shade.
+ */
+export function exactMinimax(bins, day, targets, seedPlan, maxNodes = 280000) {
+  const k = bins[0].options.trees, sp = bins[0].options.spacing;
+  if (!seedPlan || seedPlan.ids.length < k) return { best: seedPlan, complete: true };
+  const byId = b => new Map(b.candidates.map(c => [c.id, c]));
+  const bMaps = bins.map(byId), dMap = byId(day);
+  const cands = bins[0].candidates.map(c => {
+    const s = bins.map((b, t) => value(b, [bMaps[t].get(c.id)]));
+    return { c, s, tot: s[0] + s[1] + s[2] };
+  }).sort((a, b) => b.tot - a.tot);
+  const n = cands.length;
+
+  function evalIds(ids) {
+    const shade = bins.map((b, t) => value(b, ids.map(id => bMaps[t].get(id))));
+    const gaps = targets.map((g, t) => g - shade[t]);
+    const loss = Math.max(...gaps), worst = gaps.findIndex(g => g > loss - 1e-10);
+    return { ids, shade, loss, worst, day: value(day, ids.map(id => dMap.get(id))) };
+  }
+  function topSum(idx, need, t) {
+    const arr = [];
+    for (let i = idx; i < n; i++) arr.push(cands[i].s[t]);
+    arr.sort((a, b) => b - a);
+    let s = 0; for (let j = 0; j < need; j++) s += arr[j];
+    return s;
+  }
+
+  let best = { ...seedPlan }, nodes = 0, complete = true;
+  const pick = [];
+  function dfs(idx) {
+    if (++nodes > maxNodes) { complete = false; return; }
+    const need = k - pick.length;
+    if (!need) {
+      const cur = evalIds(pick.map(p => p.id));
+      if (cur.loss < best.loss - 1e-10 || (Math.abs(cur.loss - best.loss) <= 1e-10 && cur.day > best.day + 1e-10)) best = cur;
+      return;
+    }
+    if (n - idx < need) return;
+    const curIds = pick.map(p => p.id);
+    for (let t = 0; t < bins.length; t++) {
+      const ub = value(bins[t], curIds.map(id => bMaps[t].get(id))) + topSum(idx, need, t);
+      if (targets[t] - ub > best.loss + 1e-10) return;
+    }
+    for (let i = idx; i <= n - need; i++) {
+      const cand = cands[i].c;
+      if (!fits(cand, pick, sp)) continue;
+      pick.push(cand);
+      dfs(i + 1);
+      pick.pop();
+      if (!complete) return;
+    }
+  }
+  dfs(0);
+  return { best, complete };
+}
