@@ -37,6 +37,7 @@ try:
         page.select_option('#hour','15')
         expect(page.locator('[name=usual]')).to_have_value('')
         moves = 0
+        no_gain_route = None
         for i in range(5):
             page.select_option('#site', str(i))
             expect(page.locator('#side')).to_be_enabled()
@@ -47,6 +48,9 @@ try:
                     decision = page.text_content('#decision')
                     assert 'walk' in decision, decision
                     moves += int('rises' in decision)
+                    if page.locator('#switchWalk').is_visible():
+                        expect(page.locator('#story')).to_contain_text('Try the other sidewalk')
+                        no_gain_route = (page.get_attribute('#share', 'href'), side)
                     plants = {}
                     for plan in ['day', 'bell', 'flex']:
                         page.check(f'[name=plan][value={plan}]', force=True)
@@ -82,6 +86,12 @@ try:
         expect(page.locator('[name=plan][value=flex]')).to_be_checked()
         expect(page.locator('#trade')).to_have_text(saved)
         expect(page.locator('#choice')).to_have_text(fixed)
+        assert no_gain_route is not None
+        url, old_side = no_gain_route
+        page.goto(url)
+        page.click('#switchWalk')
+        expect(page.locator('#side')).to_have_value('1' if old_side == '0' else '0')
+        expect(page.locator('#flex')).to_be_visible()
 
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors, errors
