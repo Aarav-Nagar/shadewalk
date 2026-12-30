@@ -1,12 +1,18 @@
 # Shadewalk
 
-**[Interactive test](https://aarav-nagar.github.io/shadewalk/audit.html)** · The school bell can move, the trees can't. Compare six trees planted for one bell, for the whole day, or for three possible bells; toggle an exact branch-and-bound solver, click street pits on the map to block utilities/driveways, test 5-year vs. mature canopy sizes, and export or print a field sheet. Added December 28 with OpenAI Codex.
+**[Interactive test](https://aarav-nagar.github.io/shadewalk/audit.html)** · The school bell can move, the trees can't. Compare six trees planted for one bell, for the whole day, or for three possible bells; start with exact branch-and-bound or switch to a fast shortlist, click street pits on the map to block utilities/driveways, test 5-year vs. mature canopy sizes, and export or print a field sheet. Added December 28 with OpenAI Codex.
 
 **A town can afford six new street trees. Where should they go to give walkers the most shade?**
 
 [**Open the site**](https://aarav-nagar.github.io/shadewalk/) · [Watch the 2:41 demo](https://youtu.be/0HEN59XpgkQ) · [Full details](DETAILS.md)
 
 ![A street in Tucson in 3D, with the best tree plan shown](docs/screenshot.png)
+
+**Try one decision.** On Stone Avenue in Tucson, six trees planned for the usual 2:30 bell shade 47.0 m at that bell and just 19.6 m half an hour earlier. The three-bell plan shades 37.2 m and 33.3 m respectively. Its worst gap to the best plan at each time is 13.7 m, down from 27.4 m for the one-bell plan.
+
+Under **Before anyone digs**, try 80 early, 10 usual and 10 late walks. Switching to the three-bell plan gains 9.6 m of average new shade per walk. Try 10 early, 80 usual and 10 late and the one-bell plan leads by 6.9 m. Both crowds are examples. Your counts stay in this tab. The comparison ranks three fixed layouts, with ties at the displayed precision. It does not search for a custom layout for each crowd.
+
+The pick flips in Tucson, Austin and Los Angeles on each block’s first sidewalk at 2:30 with mature trees, exact search and no blocked pits. In Los Angeles the early-heavy advantage is only 0.2 m, too small for a field claim. In Phoenix one bell wins both times. None of these are measured walks.
 
 ## What it does
 

@@ -162,6 +162,7 @@ h1{font-weight:850;font-size:clamp(28px,2.3vw,35px);line-height:.98;letter-spaci
 .compass{display:block;width:36px;border:2px solid var(--ink);border-radius:4px;background:var(--paper);padding:3px 0;box-shadow:2px 2px 0 rgb(29 27 66/.75)}
 .compass svg{width:22px;height:30px;transform:rotate(var(--north,0deg));fill:var(--ink);stroke:none}
 .compass text{font-size:14px;font-weight:850;text-anchor:middle}
+.credit .school{color:var(--violet)}
 .credit{position:absolute;left:20px;bottom:6px;display:flex;gap:16px;font-size:14px;font-weight:700;padding:2px 10px;box-shadow:2px 2px 0 rgb(29 27 66/.35)}
 .fallback{position:absolute;left:28px;bottom:150px;padding:7px 10px;font-size:14px}
 .landmark{position:absolute;z-index:1;transform:translate(-50%,-50%);max-width:170px;pointer-events:none;text-align:center;font-size:14px;line-height:1.15;color:var(--ink);font-weight:800;text-shadow:0 0 5px #fff,0 0 3px #fff}

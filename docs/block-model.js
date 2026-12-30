@@ -135,101 +135,136 @@ export function comparePlans(model) {
     bothCount: both.length, oneCount: one.length };
 }
 
-/**
- * Branch-and-bound single-window exact solver using submodular marginal upper bounds.
- * Returns { chosen, best, complete } matching fill() when fewer than `trees` pits fit.
- */
-export function exactSingle(model, maxNodes = 400000) {
-  const k = model.options.trees, sp = model.options.spacing;
-  const seed = comparePlans(model);
-  const seedSet = seed.chosen.map(id => model.candidates.find(c => c.id === id)).filter(Boolean);
-  if (seedSet.length < k) return { chosen: seed.chosen, best: seed.best, complete: true };
-  const list = model.candidates.map(c => ({ c, solo: value(model, [c]) })).sort((a, b) => b.solo - a.solo);
-  let best = seedSet, bestVal = value(model, best), nodes = 0, complete = true;
-  const pick = [], n = list.length;
-
-  function dfs(idx) {
-    if (++nodes > maxNodes) { complete = false; return; }
-    const need = k - pick.length;
-    if (!need) {
-      const v = value(model, pick);
-      if (v > bestVal + 1e-12) { bestVal = v; best = pick.slice(); }
-      return;
+// Keep the street order. After choosing pit i, all immediately following pits
+// before next[i] are too close. A bend might introduce other conflicts later,
+// so check every actual pair as well. A suffix table gives an upper bound:
+// add the best remaining solo scores, ignoring shadow overlap and any later
+// conflicts. Ignoring these can only overestimate achievable shade.
+function streetSearch(model) {
+  const { candidates: pits, options: { trees, spacing } } = model;
+  const allowed = pits.map(p => pits.map(q => fits(p, [q], spacing)));
+  const next = pits.map((_, i) => {
+    let j = i + 1;
+    while (j < pits.length && !allowed[i][j]) j++;
+    return j;
+  });
+  function bounds(solo) {
+    const table = Array.from({ length: trees + 1 }, () => new Float64Array(pits.length + 1));
+    for (let count = 1; count <= trees; count++) {
+      const row = table[count];
+      row[pits.length] = -Infinity;
+      for (let i = pits.length - 1; i >= 0; i--) {
+        row[i] = Math.max(row[i + 1], solo[i] + table[count - 1][next[i]]);
+      }
     }
-    if (n - idx < need) return;
-    let ub = value(model, pick);
-    for (let i = idx; i < idx + need; i++) ub += list[i].solo;
-    if (ub <= bestVal + 1e-12) return;
-    for (let i = idx; i <= n - need; i++) {
-      let rem = value(model, pick);
-      for (let j = i; j < i + need; j++) rem += list[j].solo;
-      if (rem <= bestVal + 1e-12) break;
-      const cand = list[i].c;
-      if (!fits(cand, pick, sp)) continue;
-      pick.push(cand);
-      dfs(i + 1);
-      pick.pop();
-      if (!complete) return;
-    }
+    return table;
   }
-  dfs(0);
-  return { chosen: best.map(p => p.id), best: bestVal, complete };
+  // Each window has its own ray numbers. Index by pit ID before sharing a search.
+  function windowScores(window) {
+    const lookup = new Map(window.candidates.map(c => [c.id, c]));
+    const hits = pits.map(p => lookup.get(p.id).covers.filter(h => window.weight[h] > 0));
+    const solo = hits.map(ids => ids.reduce((sum, h) => sum + window.weight[h], 0));
+    const counts = new Uint16Array(window.weight.length);
+    // No suffix can cover a ray whose last covering pit was skipped. This
+    // second bound is useful on heavily shaded sidewalks with few sunny rays.
+    const last = new Int32Array(window.weight.length).fill(-1);
+    hits.forEach((indices, i) => { for (const h of indices) last[h] = i; });
+    const usable = [];
+    last.forEach((i, h) => { if (i >= 0) usable.push(h); });
+    return {
+      solo, upper: bounds(solo),
+      available(start) {
+        let sum = 0;
+        for (const h of usable) if (!counts[h] && last[h] >= start) sum += window.weight[h];
+        return sum;
+      },
+      add(i) {
+        let gain = 0;
+        for (const h of hits[i]) if (counts[h]++ === 0) gain += window.weight[h];
+        return gain;
+      },
+      remove(i) { for (const h of hits[i]) counts[h]--; },
+    };
+  }
+  return { pits, trees, allowed, next, bounds, windowScores };
 }
 
-/**
- * Branch-and-bound three-bell minimax solver against exact/shortlist targets.
- * Minimizes worst shortfall across `bins`, breaking ties by all-day `day` shade.
- */
-export function exactMinimax(bins, day, targets, seedPlan, maxNodes = 280000) {
-  const k = bins[0].options.trees, sp = bins[0].options.spacing;
-  if (!seedPlan || seedPlan.ids.length < k) return { best: seedPlan, complete: true };
-  const byId = b => new Map(b.candidates.map(c => [c.id, c]));
-  const bMaps = bins.map(byId), dMap = byId(day);
-  const cands = bins[0].candidates.map(c => {
-    const s = bins.map((b, t) => value(b, [bMaps[t].get(c.id)]));
-    return { c, s, tot: s[0] + s[1] + s[2] };
-  }).sort((a, b) => b.tot - a.tot);
-  const n = cands.length;
-
-  function evalIds(ids) {
-    const shade = bins.map((b, t) => value(b, ids.map(id => bMaps[t].get(id))));
-    const gaps = targets.map((g, t) => g - shade[t]);
-    const loss = Math.max(...gaps), worst = gaps.findIndex(g => g > loss - 1e-10);
-    return { ids, shade, loss, worst, day: value(day, ids.map(id => dMap.get(id))) };
-  }
-  function topSum(idx, need, t) {
-    const arr = [];
-    for (let i = idx; i < n; i++) arr.push(cands[i].s[t]);
-    arr.sort((a, b) => b - a);
-    let s = 0; for (let j = 0; j < need; j++) s += arr[j];
-    return s;
-  }
-
-  let best = { ...seedPlan }, nodes = 0, complete = true;
+// A greedy partial layout is no proof that the full budget is infeasible.
+export function exactSingle(model, maxNodes = 400000) {
+  const { pits, trees, allowed, next, windowScores } = streetSearch(model);
+  const scores = windowScores(model), seed = comparePlans(model);
+  let chosen = seed.chosen, high = chosen.length === trees ? seed.best : -Infinity;
+  let nodes = 0, complete = true;
   const pick = [];
-  function dfs(idx) {
+  function visit(start, total) {
     if (++nodes > maxNodes) { complete = false; return; }
-    const need = k - pick.length;
-    if (!need) {
-      const cur = evalIds(pick.map(p => p.id));
-      if (cur.loss < best.loss - 1e-10 || (Math.abs(cur.loss - best.loss) <= 1e-10 && cur.day > best.day + 1e-10)) best = cur;
-      return;
-    }
-    if (n - idx < need) return;
-    const curIds = pick.map(p => p.id);
-    for (let t = 0; t < bins.length; t++) {
-      const ub = value(bins[t], curIds.map(id => bMaps[t].get(id))) + topSum(idx, need, t);
-      if (targets[t] - ub > best.loss + 1e-10) return;
-    }
-    for (let i = idx; i <= n - need; i++) {
-      const cand = cands[i].c;
-      if (!fits(cand, pick, sp)) continue;
-      pick.push(cand);
-      dfs(i + 1);
+    const need = trees - pick.length;
+    if (total + scores.upper[need][start] <= high + 1e-12) return;
+    if (need && total + scores.available(start) <= high + 1e-12) return;
+    if (!need) { high = total; chosen = pick.map(i => pits[i].id); return; }
+    for (let i = start; i <= pits.length - need; i++) {
+      if (total + scores.upper[need][i] <= high + 1e-12) break;
+      if (total + scores.solo[i] + scores.upper[need - 1][next[i]] <= high + 1e-12) continue;
+      if (!pick.every(j => allowed[i][j])) continue;
+      pick.push(i);
+      visit(next[i], total + scores.add(i));
+      scores.remove(i);
       pick.pop();
       if (!complete) return;
     }
   }
-  dfs(0);
+  visit(0, 0);
+  return { chosen, best: Number.isFinite(high) ? high : seed.best, complete };
+}
+
+// Minimize worst bell shortfall, breaking ties by all-day shade. A single pit
+// choice has to serve all three bells. Bounds on sums of windows can rule out
+// layouts that appear promising when each bell is considered independently.
+export function exactMinimax(bins, day, targets, seedPlan, maxNodes = 600000) {
+  const { pits, trees, allowed, next, bounds, windowScores } = streetSearch(bins[0]);
+  if (!seedPlan || seedPlan.ids.length !== trees) return { best: seedPlan, complete: false };
+  const windows = bins.map(windowScores), full = windowScores(day);
+  const joint = [[0,1,2],[0,1],[0,2],[1,2]].map(group => ({
+    group, target: group.reduce((s,t) => s + targets[t], 0),
+    upper: bounds(pits.map((_,i) => group.reduce((s,t) => s + windows[t].solo[i], 0))),
+  }));
+  const pick = [], totals = Array.from({ length: trees + 1 }, () => [0, 0, 0]);
+  let best = { ...seedPlan }, nodes = 0, complete = true;
+  const eps = 1e-10;
+  function visit(start, allDay) {
+    if (++nodes > maxNodes) { complete = false; return; }
+    const depth = pick.length, need = trees - depth, shade = totals[depth];
+    if (pits.length - start < need) return;
+    let lower = -Infinity;
+    for (let t = 0; t < 3; t++) {
+      lower = Math.max(lower, targets[t] - (shade[t] + windows[t].upper[need][start]));
+    }
+    if (lower > best.loss + eps) return;
+    if (!need) {
+      if (lower < best.loss - eps || (Math.abs(lower - best.loss) <= eps && allDay > best.day + eps)) {
+        const worst = targets.findIndex((g,t) => g - shade[t] > lower - eps);
+        best = { ids: pick.map(i => pits[i].id), shade: shade.slice(), loss: lower, worst, day: allDay };
+      }
+      return;
+    }
+    for (const { group, target, upper } of joint) {
+      let max = upper[need][start];
+      for (const t of group) max += shade[t];
+      lower = Math.max(lower, (target - max) / group.length);
+    }
+    if (lower > best.loss + eps) return;
+    if (lower >= best.loss - eps && allDay + full.upper[need][start] <= best.day + eps) return;
+    for (let i = start; i <= pits.length - need; i++) {
+      if (!pick.every(j => allowed[i][j])) continue;
+      for (let t = 0; t < 3; t++) totals[depth + 1][t] = shade[t] + windows[t].add(i);
+      pick.push(i);
+      visit(next[i], allDay + full.add(i));
+      full.remove(i);
+      for (const w of windows) w.remove(i);
+      pick.pop();
+      if (!complete) return;
+    }
+  }
+  visit(0, 0);
   return { best, complete };
 }

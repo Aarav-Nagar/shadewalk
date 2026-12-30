@@ -1,7 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sun, ray, wallShade, treeShade, build, value, optimize, exact, evenBoth, evenOneSide, WIDTH, EYE, LENGTH } from '../docs/engine.js';
+import { compareWalkers } from '../docs/walkers.js';
+test('the same six trees yield different picks for two crowds', () => {
+  const plans = { day: { shade: [.2, .3, .4] }, bell: { shade: [.1, .5, .3] }, flex: { shade: [.4, .3, .3] } };
+  assert.deepEqual(compareWalkers(plans, 100, [80, 10, 10]), {
+    walks: 100, mean: { day: 23, bell: 16, flex: 38 }, winners: ['flex'] });
+  assert.deepEqual(compareWalkers(plans, 100, [1, 8, 1]).winners, ['bell']);
+  assert.deepEqual(compareWalkers(plans, 100, [0, 0, 1]).winners, ['day']);
+  for (const counts of [[0,0,0], [-2,1,2], [0,1.5,0], [NaN,3,2], [4,3], [Number.MAX_SAFE_INTEGER,1,2]])
+    assert.equal(compareWalkers(plans, 100, counts), null);
+  assert.deepEqual(compareWalkers({a: {shade:[.4,0,0]}, b:{shade:[.4001,0,0]}}, 100, [1,0,0]).winners, ['a','b']);
+});
+test('a greedy dead end is not a proof that two trees cannot fit', () => {
+  const candidates = [0, 5, 10].map((x, id) => ({ x, id, side:0, covers: [id] }));
+  const model = { options: { trees:2, spacing:8 }, candidates, weight: [.1,.7,.1], lengths:[10,10] };
+  assert.deepEqual(comparePlans(model).chosen, [1]);
+  assert.deepEqual(exactSingle(model), { chosen:[0,2], best:.2, complete:true });
+  assert.equal(exactSingle(model, 0).complete, false);
+});
 const near = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
+test('branch bounds match an independent enumeration with overlaps, bends, empty rays and day ties', () => {
+  let state = 625;
+  const random = () => (state = Math.imul(state, 1664525) + 1013904223 >>> 0) / 2**32;
+  for (let caseId = 0; caseId < 55; caseId++) {
+    const pits = Array.from({length:9}, (_,i) => ({
+      id: (i*17+5)%31, x: Math.floor(i/2)*4, y: i%2*5, side: i%2, distance: Math.floor(i/2)*4
+    })).filter((_,i) => i !== caseId%10);
+    const make = (offset) => ({
+      options: {trees:3,spacing:5}, lengths: [17,17],
+      candidates: pits.slice(offset).concat(pits.slice(0,offset)).map(p => ({...p,
+        covers: Array.from({length:13}, (_,i) => i).filter(() => random()<.26)})),
+      weight: Array.from({length:13}, () => caseId%7===0 && offset!==3 ? 0 : Math.floor(random()*4)/40)
+    });
+    const bins=[make(0),make(1),make(2)], day=make(3), layouts=[];
+    for (const a of pits) for (const b of pits) for (const c of pits) {
+      if (a.id>=b.id || b.id>=c.id || !fits(b,[a],5) || !fits(c,[a,b],5)) continue;
+      const ids=[a.id,b.id,c.id];
+      const total=m=>value(m, m.candidates.filter(p=>ids.includes(p.id)));
+      layouts.push({ids,shade:bins.map(total),day:total(day)});
+    }
+    const targets=bins.map((_,i)=>Math.max(...layouts.map(p=>p.shade[i])));
+    bins.forEach((bin,i)=>{
+      const found=exactSingle(bin);
+      assert.ok(found.complete);
+      assert.equal(found.chosen.length,3);
+      near(found.best,targets[i],1e-10);
+    });
+    for(const layout of layouts) layout.loss=Math.max(...targets.map((g,i)=>g-layout.shade[i]));
+    const expected=layouts.reduce((a,b)=>Math.abs(a.loss-b.loss)<1e-10?(a.day>=b.day?a:b):a.loss<b.loss?a:b);
+    const result=exactMinimax(bins,day,targets,layouts[0]);
+    assert.ok(result.complete);
+    near(result.best.loss,expected.loss,1e-10);
+    near(result.best.day,expected.day,1e-10);
+    assert.equal(exactMinimax(bins,day,targets,layouts[0],0).complete,false);
+  }
+});
+
 test('noon sun height matches 90 - latitude + declination', () => {
   near(sun(33.75, 172, 12).elevation, 90 - 33.75 + 23.45, 0.05);     // June solstice
   near(sun(33.75, 355, 12).elevation, 90 - 33.75 - 23.45, 0.05);     // December solstice

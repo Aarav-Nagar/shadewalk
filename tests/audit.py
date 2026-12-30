@@ -40,12 +40,57 @@ try:
         page.emulate_media(media='screen')
         # The opening example: planting for one bell loses to planning for all three when the bell moves.
         expect(page.locator('#bellLoss')).to_contain_text('2:00 pm: 19.6 of 47.0 m')
-        expect(page.locator('#flexLoss')).to_contain_text('2:30 pm: 31.4 of 47.0 m')
+        expect(page.locator('#flexLoss')).to_contain_text('2:00 pm: 33.3 of 47.0 m')
         expect(page.locator('#story')).to_contain_text('2:00 pm')
+        # Trial counts change the recommendation without replacing the field notes.
+        page.click('#earlyExample')
+        expect(page.locator('#walkerResult')).to_contain_text('Best of these three plans for this crowd is “All three”')
+        expect(page.locator('#walkerResult')).to_contain_text('Example only')
+        page.click('#viewPick')
+        expect(page.locator('[name=plan][value=flex]')).to_be_checked()
+        page.click('#usualExample')
+        expect(page.locator('#walkerResult')).to_contain_text('Best of these three plans for this crowd is “One bell”')
+        page.click('#endExample')
+        expect(page.locator('[name=usual]')).to_have_value('83')
+        expect(page.locator('#walkerResult')).to_contain_text('Enter all three')
+        for name in ('early', 'late'):
+            page.fill('[name='+name+']', '0')
+        expect(page.locator('#walkerResult')).to_contain_text('Across 83 walks')
+        assert '83' not in urlparse(page.get_attribute('#share', 'href')).query
+        expect(page.locator('#exactMode')).to_be_checked()
+        page.uncheck('#exactMode')
+        expect(page.locator('[name=usual]')).to_have_value('83')
+        assert 'exact=0' in page.get_attribute('#share','href')
+        page.check('#exactMode')
+        page.click('#viewPick')
+        expect(page.locator('[name=plan][value=bell]')).to_be_checked()
         page.select_option('#hour','15')
         expect(page.locator('[name=usual]')).to_have_value('')
         expect(page.locator('#observedShade')).to_have_value('')
         expect(page.locator('#baseline')).to_contain_text('3:15 pm')
+        page.select_option('#hour', '14.5')
+        for i in range(4):
+            page.select_option('#site', str(i))
+            expect(page.locator('#side')).to_be_enabled()
+            page.click('#earlyExample')
+            expect(page.locator('#crowdScope')).to_be_visible()
+            early = 'All three' if i < 3 else 'One bell'
+            expect(page.locator('#walkerResult')).to_contain_text(f'crowd is “{early}”')
+            if i == 0:
+                expect(page.locator('#walkerResult')).to_contain_text('adds 9.6 m')
+            if i == 2:
+                expect(page.locator('#walkerResult')).to_contain_text('adds 0.2 m')
+            page.click('#usualExample')
+            expect(page.locator('#walkerResult')).to_contain_text('crowd is “One bell”')
+        page.select_option('#site','2')
+        expect(page.locator('#side')).to_be_enabled()
+        page.select_option('#hour','12')
+        page.select_option('#age','0.45')
+        page.click('#earlyExample')
+        expect(page.locator('#walkerResult')).to_contain_text('None of these three plans')
+        expect(page.locator('#crowdScope')).to_be_hidden()
+        expect(page.locator('#viewPick')).to_be_hidden()
+        page.select_option('#age','1')
         moves = 0
         no_gain_route = None
         for i in range(5):
@@ -106,9 +151,10 @@ try:
         # Exact solver, tree canopy sensitivity, clickable utility blocks, and CSV export.
         page.goto('http://127.0.0.1:4214/audit.html')
         page.select_option('#hour', '15')
+        page.uncheck('#exactMode')
         expect(page.locator('#solverNote')).to_contain_text('51.0 m vs 47.0 m')
         page.check('#exactMode')
-        expect(page.locator('#solverNote')).to_contain_text('Exact branch-and-bound proved every 6-pit layout')
+        expect(page.locator('#solverNote')).to_contain_text('Exact branch-and-bound verified the best six-pit shade')
         page.select_option('#age', '0.45')
         expect(page.locator('#paper')).to_contain_text('45% canopy')
         first_pit = page.locator('#map .pit-hit[aria-pressed="false"]').first
@@ -123,6 +169,16 @@ try:
         page.click('#clearBlocked')
         expect(page.locator('#clearBlocked')).to_be_hidden()
 
+        # Impossible layouts must not leak the prior, valid share link.
+        old = page.url
+        page.goto(old + '&blocked=' + ','.join(str(n) for n in range(200)))
+        expect(page.locator('#story')).to_contain_text('Too many pits')
+        expect(page.locator('#crowdLink')).to_be_hidden()
+        expect(page.locator('#viewPick')).to_be_hidden()
+        page.reload()
+        expect(page.locator('#story')).to_contain_text('Too many pits')
+        page.click('#clearBlocked')
+        expect(page.locator('#crowdLink')).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors, errors
         browser.close()

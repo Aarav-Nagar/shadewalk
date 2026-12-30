@@ -50,6 +50,8 @@ table{width:100%;border-collapse:collapse;margin-top:12px;font-variant-numeric:t
 td,th{text-align:right;padding:7px 0;border-bottom:1px solid var(--line)}th:first-child{text-align:left}td:last-child{font-weight:850}
 details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 .field label{display:block;margin-top:10px;font-size:16px;font-weight:700}.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+#examples button,#viewPick{cursor:pointer;min-height:40px;padding:6px 10px}
+#walkerResult{font-variant-numeric:tabular-nums;line-height:1.45}
 #print{margin-top:14px;min-height:46px;padding:8px 16px;background:var(--violet);color:#fff;border:0;border-radius:3px;font-weight:850;box-shadow:0 3px 0 var(--ink)}
 .blocks{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .blocks button{min-height:44px;padding:6px 14px;background:var(--white);border:1px solid var(--ink);border-radius:3px;font-weight:700}
@@ -66,7 +68,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 @media print{
  body{background:#fff;font-size:11pt}.wrap{padding:0}header,h1,.lead,.where,.opts,fieldset,.audit,#walk,.links,details,#privacy,.actions,#print,#exportCsv,footer{display:none}
  .panel{border:0;box-shadow:none;padding:0}.two{display:block}.street svg,.key i{print-color-adjust:exact;-webkit-print-color-adjust:exact}
- #paper{display:block;overflow-wrap:anywhere}.field input{border:0;border-bottom:1px solid}
+ #examples,#viewPick{display:none}#paper{display:block;overflow-wrap:anywhere}.field input{border:0;border-bottom:1px solid}
 }
 </style></head><body><div class="wrap">
 <header><a class="sign" href="./">Shadewalk</a><a href="#audit">Check the app</a><a href="#take">Field sheet</a></header>
@@ -85,6 +87,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <div class="street" id="street"></div>
 <p class="key"><span><i style="background:var(--tree)"></i>new shade from your trees</span><span><i style="background:var(--wall)"></i>already shaded by buildings</span><span><i style="background:var(--sun)"></i>still in sun</span><span>Tree circles are drawn smaller than full crowns.</span></p>
 <p id="story" role="status"></p>
+<p id="crowdLink" class="small"><a href="#take">Would a different crowd change the pick?</a> Try two groups of 100 walks.</p>
 <button type="button" id="switchWalk" hidden>Try the other sidewalk</button>
 <p class="links"><a id="walk" href="./">Walk these six trees in 3D</a> (mid-July sun) &nbsp; <a id="share">Link to this plan</a></p>
 </div>
@@ -98,7 +101,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <p id="choice"></p>
 <p id="solverNote" class="small"></p>
 <details><summary>If the bell never moves</summary><p id="decision"></p><p id="trade"></p></details>
-<details><summary>How the plan is chosen</summary><p>We shortlist the all-day winner and the plans found for each bell and for all three together. At each bell we measure how far each plan falls behind the best on that list, then keep the plan whose largest shortfall is smallest. Ties go to more all-day shade. The search can miss better plans.</p><p id="cost"></p></details>
+<details><summary>How the plan is chosen</summary><p>For each bell, find how much more shade a plan made just for that time could give. Choose six pits that make the biggest of those three gaps as small as possible. More shade over the whole July day breaks a tie. The exact search rules out layouts that cannot beat the current best. Turn it off to compare only five starting plans. Check the search status above.</p><p id="cost"></p></details>
 </section>
 <section class="panel" id="take"><h2>Before anyone digs</h2>
 <form id="field" class="field" autocomplete="off">
@@ -107,6 +110,11 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <div class="counts"><label>Walkers, early bell<input name="early" type="number" min="0" step="1"></label>
 <label>Walkers, usual bell<input name="usual" type="number" min="0" step="1"></label>
 <label>Walkers, late bell<input name="late" type="number" min="0" step="1"></label></div>
+<p class="small">Count each walk once across the three dismissal times. Each walk covers this whole sidewalk. Which plan gives the most new shade per walk?</p>
+<div class="actions" id="examples"><button type="button" class="mini" id="earlyExample">Try 80 early</button><button type="button" class="mini" id="usualExample">Try 80 usual</button><button type="button" class="mini" id="endExample" hidden>Use my counts</button></div>
+<p id="walkerResult" role="status"></p>
+<p class="small" id="crowdScope" hidden>On the first sidewalk of each block, switching examples changes the pick on 3 of 4 streets. Phoenix keeps One bell. In Los Angeles, All three wins by just 0.2 m per early-heavy walk. That is too close to rely on in the field. This check uses the 2:30 bell, mature trees, no blocked pits and exact search.</p>
+<button type="button" id="viewPick" class="mini" hidden></button>
 <p id="baseline"></p>
 <label>Metres of existing shade you observe<input id="observedShade" name="shade" type="number" min="0" step="any" inputmode="decimal" aria-describedby="baseline"></label>
 <p id="shadeCheck" role="status"></p>
@@ -126,6 +134,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 
 import {buildBlock,comparePlans,exactMinimax,exactSingle,exposure,sampleBlock,spacingFor,streetFrame} from './block-model.js';
 import {value} from './engine.js';
+import {compareWalkers} from './walkers.js';
 import {species} from './species.js';
 const $=id=>document.getElementById(id), oak=species.find(s=>s.id==='willow-oak');
 const side=$('side'), hour=$('hour'), age=$('age'), exactMode=$('exactMode'), query=new URLSearchParams(location.search);
@@ -140,7 +149,8 @@ for(let h=12;h<18;h+=.5)hour.add(new Option(bell(h),h));
 hour.value=query.get('hour')||'14.5';
 if(!hour.value)hour.value='14.5';
 if(['1','0.7','0.45'].includes(query.get('age')))age.value=query.get('age');
-if(query.get('exact')==='1')exactMode.checked=true;
+// Links saved before exact mode became the default omitted the fast flag.
+exactMode.checked=query.has('exact')?query.get('exact')!=='0':!query.has('plan');
 const rows=await (await fetch('audit.json')).json();
 const site=document.querySelector('#site'), bars=document.querySelector('#bars');
 rows.forEach((r,i)=>site.add(new Option(['Tucson, Stone Avenue','Austin, Congress Avenue','Los Angeles, Spring Street','Phoenix, Adams Street','Tucson, W16 blocked'][i],i)));
@@ -209,27 +219,82 @@ observedShade.oninput=()=>{
    ?'Field minus model: '+(observed-baselineShade).toFixed(1)+' m. Check for existing trees, awnings or different weather before relying on this plan.'
    :'';
 };
+const countFields=['early','usual','late'].map(name=>$('field').elements[name]);
+const planName={day:'All day',bell:'One bell',flex:'All three'};
+let example=null, fieldKey='';
+function compareCrowd(){
+ const result=$('walkerResult'), jump=$('viewPick');
+ jump.hidden=true;jump.onclick=null;
+ $('crowdScope').hidden=!(example&&shown&&shown.useExact&&shown.allComplete&&shown.scale===1&&
+   shown.from===14.5&&side.value==='0'&&shown.customBlocked.length===0);
+ $('endExample').hidden=!example;
+ if(!shown){result.textContent='';return}
+ const counts=example||countFields.map(el=>el.valueAsNumber);
+ const decision=compareWalkers(shown.plans,shown.length,counts);
+ if(!decision){
+   result.textContent=counts.every(n=>n===0)?'No walks to compare.':'Enter all three counts as whole numbers. Use zero if nobody walked at a bell.';
+   return;
+ }
+ const {walks,mean,winners}=decision, m=n=>n.toFixed(1)+' m';
+ const intro=example?'Example only ('+counts.join(' / ')+'). Your counts are unchanged. ':'Across '+walks.toLocaleString('en-US')+(walks===1?' walk. ':' walks. ');
+ const pick=winners[0], diff=mean[pick]-mean[picked()];
+ if(mean[pick]===0){
+   result.textContent=intro+'None of these three plans adds shade for this crowd at the displayed precision. Try another time or sidewalk.';
+   return;
+ }
+ const verdict=winners.length===1?'Best of these three plans for this crowd is “'+planName[pick]+'”. ':new Intl.ListFormat('en').format(winners.map(k=>planName[k]))+' tie for first. ';
+ const trade=diff>.049?'Switching adds '+m(diff)+' per walk on average. ':(winners.length>1?'Your plan shares the lead. ':'Your plan leads. ');
+ const scores=['day','bell','flex'].map(k=>planName[k]+' '+m(mean[k])).join(' · ');
+ result.textContent=intro+verdict+trade+scores+'.';
+ if(diff>.049&&winners.length===1){
+   jump.textContent='Show '+planName[pick]+' on the map';jump.hidden=false;
+   jump.onclick=()=>{
+     const button=document.querySelector('[name=plan][value="'+pick+'"]');
+     button.click();button.focus();button.scrollIntoView({block:'center'});
+   };
+ }
+}
+for(const field of countFields)field.oninput=()=>{example=null;compareCrowd()};
+$('earlyExample').onclick=()=>{example=[80,10,10];compareCrowd()};
+$('usualExample').onclick=()=>{example=[10,80,10];compareCrowd()};
+$('endExample').onclick=()=>{example=null;compareCrowd()};
 function route(){
  if(!current)return;
  const {block,r,pits,customBlocked,preset,settings,day}=current, from=Number(hour.value), shift=clockShift(block), scale=Number(age.value)||1;
- const useExact=exactMode.checked, solve=m=>useExact?exactSingle(m):comparePlans(m);
+ let allComplete=true;
+ const useExact=exactMode.checked, solve=m=>{
+   let candidate=useExact?exactSingle(m):comparePlans(m);
+   if(!useExact && candidate.chosen.length<m.options.trees)candidate=exactSingle(m);
+   if(candidate.complete===false)allComplete=false;
+   return candidate;
+ };
  const windowModel=(at,duration=.5)=>buildBlock(block,{...settings,day:SCHOOL_DAY,from:at-shift,to:at-shift+duration,footA:1-Number(side.value)});
  const model=windowModel(from);
  const samePreset=customBlocked.length===preset.length&&customBlocked.every((id,i)=>id===preset[i])&&scale===1;
- const dayRef=samePreset?model.candidates.filter(p=>r.witness.includes(p.label)):solve(day).chosen.map(id=>model.candidates.find(p=>p.id===id)).filter(Boolean);
- const base=dayRef;
+ const dayIds=samePreset?day.candidates.filter(p=>r.witness.includes(p.label)).map(p=>p.id):solve(day).chosen;
+ const base=model.candidates.filter(p=>dayIds.includes(p.id));
  const score=value(model,base);
  const found=solve(model);
  const nTrees=model.options.trees;
  if(found.chosen.length<nTrees||base.length<nTrees){
-   $('story').textContent='Too many pits are blocked here to fit '+nTrees+' willow oaks under spacing rules. Clear a blocked pit to recalculate.';
+   shown=null;
+   $('crowdLink').hidden=true;
+   compareCrowd();
+   const qs=new URLSearchParams({block:key(r),side:side.value,hour:hour.value,plan:picked(),age:age.value,exact:useExact?'1':'0',blocked:customBlocked.join(',')});
+   history.replaceState(null,'','?'+qs+location.hash);
+   $('story').textContent=(allComplete?'Too many pits are blocked here to fit ':'The search reached its limit before it could fit ')+nTrees+' willow oaks under spacing rules. Clear a blocked pit to recalculate.';
+   $('switchWalk').hidden=true;
+   $('flex').querySelector('fieldset').hidden=true;
+   $('walk').parentElement.hidden=true;
+   $('paper').textContent='';
    $('wait').hidden=true;$('flex').hidden=false;$('more').hidden=true;
    paintEmpty(block,pits,customBlocked,scale);return;
  }
  const useNew=found.best>score+1e-10&&found.chosen.length===nTrees;
  const chosen=useNew?model.candidates.filter(p=>found.chosen.includes(p.id)):base;
  const length=model.lengths[Number(side.value)], metres=x=>(x*length).toFixed(1)+' m';
- const dayBestScore=samePreset?r.best:value(day,base);
+ // Each time window numbers its own rays. Re-select the same pits for July.
+ const dayBestScore=value(day,day.candidates.filter(p=>dayIds.includes(p.id)));
  const cost=Math.max(0,dayBestScore-value(day,day.candidates.filter(p=>chosen.some(c=>c.id===p.id))));
  $('decision').textContent=useNew?'New shade rises from '+metres(score)+' to '+metres(found.best)+' on a '+metres(1)+' walk.':score<1e-10?'No six-tree plan found adds shade on this walk at this hour. Try another time or sidewalk.':'Keep the all-day layout. It adds '+metres(score)+' of shade on a '+metres(1)+' walk. The route search found no gain.';
  $('trade').textContent=useNew?'Move '+base.filter(p=>!chosen.includes(p)).map(p=>p.label).join(', ')+' to '+chosen.filter(p=>!base.includes(p)).map(p=>p.label).join(', ')+'. Across both sidewalks over a whole July day, that gives up '+(100*cost).toFixed(2)+' percentage points of shade.':'Pits: '+base.map(p=>p.label).join(', ')+'.';
@@ -252,7 +317,8 @@ function route(){
  if(useExact){
    const res=exactMinimax(bins,day,targets,best);
    best=res.best;
-   exactStatus=res.complete?'Exact branch-and-bound proved every 6-pit layout (1 bell + 3-bell minimax).':'Exact branch-and-bound hit its node cap on this street; showing best found so far.';
+   allComplete=allComplete&&res.complete;
+   exactStatus=allComplete?'Exact branch-and-bound verified the best six-pit shade at each bell and the smallest worst shortfall.':'Exact branch-and-bound hit its node cap on this street; showing best found so far.';
  }else{
    const exOne=exactSingle(model);
    exactStatus=exOne.best>found.best+1e-6?'Note: exact solver finds a higher single-bell layout ('+metres(exOne.best)+' vs '+metres(found.best)+'); toggle Exact solver above to apply it.':'Using fast 3-step shortlist solver; toggle Exact solver above to verify all combinations.';
@@ -260,21 +326,25 @@ function route(){
  $('times').innerHTML=times.map((t,i)=>'<tr><th scope="row">'+bell(t)+'</th>'+
    [plans[0],plans[1],best].map(p=>'<td>'+metres(p.shade[i])+'</td>').join('')+'</tr>').join('');
  const labels=model.candidates.filter(p=>best.ids.includes(p.id)).map(p=>p.label);
- $('choice').textContent=(Math.max(...targets)<1e-10?'No plan on the shortlist adds shade at these times. Keep the all-day pits: ':'Pits for all three bells: ')+labels.join(', ')+
+ $('choice').textContent=(Math.max(...targets)<1e-10?'No tested plan adds shade at these times. Keep the all-day pits: ':'Pits for all three bells: ')+labels.join(', ')+
    '. Worst shortfall: '+metres(best.loss)+' versus '+metres(plans[0].loss)+' for the all-day plan and '+metres(plans[1].loss)+' for one bell.';
  $('solverNote').textContent=exactStatus;
- $('cost').textContent='Over a whole July day on both sidewalks, the three-bell plan gives up '+(100*Math.max(0,dayBestScore-best.day)).toFixed(2)+' percentage points of shade against the all-day best.';
+ $('cost').textContent='Over a whole July day on both sidewalks, the three-bell plan gives up '+(100*Math.max(0,dayBestScore-best.day)).toFixed(2)+' percentage points of shade against the all-day plan.';
  const short=p=>Math.max(...targets)<1e-10?'No new shade at these times':p.loss<.05/length?'Best we found at every bell':'Worst bell, '+bell(times[p.worst])+': '+metres(p.shade[p.worst]).replace(' m','')+' of '+metres(targets[p.worst])+' on the best plan tested';
  const blockedLabels=customBlocked.map(id=>pits.find(p=>p.id===id)?.label).filter(Boolean);
  $('place').textContent=block.street+', '+site.selectedOptions[0].text.split(',')[0]+(blockedLabels.length?' ('+blockedLabels.join(', ')+' blocked)':'');
  $('bellName').textContent='Only the '+bell(from)+' bell';
  $('bellLoss').textContent=short(plans[1]);$('dayLoss').textContent=short(plans[0]);$('flexLoss').textContent=short(best);
- shown={block,r,pits,customBlocked,preset,scale,useExact,bins,times,targets,metres,length,from,plans:{day:plans[0],bell:plans[1],flex:best}};
- $('field').reset();
+ $('flex').querySelector('fieldset').hidden=false;
+ $('walk').parentElement.hidden=false;
+ $('crowdLink').hidden=false;
+ shown={block,r,pits,customBlocked,preset,scale,useExact,allComplete,bins,times,targets,metres,length,from,plans:{day:plans[0],bell:plans[1],flex:best}};
+ const nextKey=JSON.stringify([block.id,side.value,from]);
+ if(fieldKey!==nextKey){$('field').reset();example=null;fieldKey=nextKey}
  baselineShade=Number((Math.max(0,1-model.before)*length).toFixed(1));
  observedShade.max=length.toFixed(1);
  $('baseline').textContent='On a clear September day near '+bell(from+.25)+', estimate how much of this '+metres(1)+' sidewalk is already shaded. Buildings in the model shade '+baselineShade.toFixed(1)+' m. Before planting, note what the model missed.';
- $('shadeCheck').textContent='';
+ observedShade.oninput();
  $('wait').hidden=true;$('flex').hidden=$('more').hidden=false;
  paint();
 }
@@ -309,6 +379,8 @@ function bindPitClicks(){
 }
 // Street coordinates in metres: u runs along the block, v runs across it.
 function paint(){
+ if(!shown)return;
+ compareCrowd();
  const {block,r,pits,customBlocked,preset,scale,useExact,bins,times,targets,metres,from,plans}=shown, plan=plans[picked()], walk=Number(side.value);
  const f=streetFrame(block), [ax,ay]=block.sidewalks[0].points[0];
  const uv=(x,y)=>[(x-ax)*f.dx+(y-ay)*f.dy,(y-ay)*f.dx-(x-ax)*f.dy];
@@ -346,7 +418,7 @@ function paint(){
  $('walk').href=three;
  const qs=new URLSearchParams({block:key(r),side:side.value,hour:hour.value,plan:picked()});
  if(scale!==1)qs.set('age',String(scale));
- if(useExact)qs.set('exact','1');
+ qs.set('exact',useExact?'1':'0');
  const customChanged=customBlocked.length!==preset.length||customBlocked.some((id,i)=>id!==preset[i]);
  if(customChanged)qs.set('blocked',customBlocked.join(','));
  const url=new URL(location.href);url.hash='';url.search=qs;
@@ -361,7 +433,7 @@ $('exportCsv').onclick=()=>{
  const esc=v=>'"'+String(v).replaceAll('"','""')+'"';
  const csvRows=[
    ['block','street','walk_side','usual_bell','plan_mode','solver','canopy_scale','blocked_pits','planted_pits','all_day_both_sides_pct','note'],
-   [r.id,shown.block.street,side.selectedOptions[0].text,bell(shown.from),pName,useExact?'exact-branch-and-bound':'fast-shortlist',Math.round(scale*100)+'%',blockedLabels,plantedLabels,(p.day*100).toFixed(2),'Modeled clear-sky shade only; verify utilities and field conditions before planting'],
+   [r.id,shown.block.street,side.selectedOptions[0].text,bell(shown.from),pName,useExact?(shown.allComplete?'exact-branch-and-bound':'bounded-search-incomplete'):'fast-shortlist',Math.round(scale*100)+'%',blockedLabels,plantedLabels,(p.day*100).toFixed(2),'Modeled clear-sky shade only; verify utilities and field conditions before planting'],
    [],
    ['bell_time','selected_plan_m','all_day_plan_m','one_bell_plan_m','three_bell_minimax_m'],
    ...times.map((t,i)=>[bell(t),metres(p.shade[i]),metres(plans.day.shade[i]),metres(plans.bell.shade[i]),metres(plans.flex.shade[i])])
